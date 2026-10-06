@@ -1,0 +1,64 @@
+diff --git a/frontend/src/components/canvas/ClusterSpheres.tsx b/frontend/src/components/canvas/ClusterSpheres.tsx
+--- a/frontend/src/components/canvas/ClusterSpheres.tsx
++++ b/frontend/src/components/canvas/ClusterSpheres.tsx
+@@ -74,7 +74,7 @@
+     vec3 viewDir = normalize(vViewPosition);
+ 
+     // Grazing angle falloff
+-    float NdotV = clamp(dot(normal, viewDir), 0.0, 1.0);
++    float NdotV = clamp(abs(dot(normal, viewDir)), 0.0, 1.0);
+     float fresnel = pow(1.0 - NdotV, uFresnelPower);
+ 
+     // Subtle rhythmic pulse for active cluster
+@@ -188,7 +188,7 @@
+           uniforms={uniforms}
+           transparent={true}
+           depthWrite={false} // CRITICAL: Prevents occluding 130k instanced points inside!
+           blending={THREE.AdditiveBlending}
+-          side={THREE.DoubleSide}
++          side={THREE.FrontSide}
+         />
+       </mesh>
+ 
+diff --git a/frontend/src/components/canvas/InstancedWines.tsx b/frontend/src/components/canvas/InstancedWines.tsx
+--- a/frontend/src/components/canvas/InstancedWines.tsx
++++ b/frontend/src/components/canvas/InstancedWines.tsx
+@@ -341,8 +341,8 @@
+         #include <dithering_fragment>
+ 
+-        // Feature 14: Selective Emissive Glow on 92+ point wines
++        // Feature 14: Selective HDR Emissive Glow on 92+ point wines
+         if (vScore >= 92.0) {
+           float scoreGlow = clamp((vScore - 91.0) / 9.0, 0.0, 1.0);
+-          gl_FragColor.rgb += vec3(0.9, 0.75, 0.25) * (scoreGlow * 0.45);
++          gl_FragColor.rgb += vec3(1.6, 1.3, 0.4) * (0.4 + 0.6 * scoreGlow);
+         }
+ 
+         // Luminous highlight for hovered node
+diff --git a/frontend/src/components/canvas/WineScene.tsx b/frontend/src/components/canvas/WineScene.tsx
+--- a/frontend/src/components/canvas/WineScene.tsx
++++ b/frontend/src/components/canvas/WineScene.tsx
+@@ -88,6 +88,6 @@
+ /**
+  * Selective Emissive Bloom Pass (Feature 14)
+  * Highlights the 22,276 premier wines with points >= 92.0.
+- * In InstancedWines, premier wines have instanceColor values scaled > 1.0 (HDR values 1.5 to 4.0).
+- * By setting luminanceThreshold = 1.0, only high-scoring wines trigger the bloom pass,
++ * In InstancedWines, premier wines have emissive boost pushing fragment luminance into HDR (> 0.85 - 1.6).
++ * By setting luminanceThreshold = 0.85 with smoothing = 0.20, high-scoring wines trigger the bloom pass,
+  * while standard wines (< 92 points) and background elements remain pin-sharp without bloom.
+  */
+@@ -105,4 +105,4 @@
+     >
+       <Bloom
+-        luminanceThreshold={1.0}    // Strictly isolates HDR colors > 1.0 (92+ point wines)
+-        luminanceSmoothing={0.15}   // Smooth natural falloff
++        luminanceThreshold={0.85}   // Isolates HDR & boosted 92+ point wines
++        luminanceSmoothing={0.20}   // Smooth natural knee falloff
+         intensity={1.35}            // Sommelier luminous aura intensity
+@@ -150,4 +150,4 @@
+   showStats = false,
+-  initialCameraPosition = [0, 25, 270],
++  initialCameraPosition = [0, 25, 320],
+   children,
+ }) => {

@@ -1,0 +1,470 @@
+/**
+ * frontend/src/components/canvas/InstancedWines.tsx
+ *
+ * Single InstancedMesh Component rendering all 129,971 wine instances in 1 single draw call at 60 FPS.
+ * Fulfills Milestone 3 Feature 10, Feature 14, and Feature 18:
+ * - Low-poly geometry: THREE.IcosahedronGeometry(0.35, detail).
+ * - InstancedBufferAttributes: instanceMatrix (4x4 affine transform), instanceColor (Sommelier Palette).
+ * - GPU Vertex Shader Filtering: scales filtered-out instances to 0.0 for 0ms CPU latency on price/score sliders.
+ * - Selective Emissive Radiance: boost on 92+ point benchmark wines (Feature 14) and hovered/neighbor nodes.
+ * - Dynamic Hover & Sensory Twin Expansion (2.8x hovered, 1.8x twin neighbors).
+ * - Clean WebGL resource disposal preventing VRAM memory leaks.
+ */
+
+import React, { useMemo, useRef, useEffect, useCallback } from 'react';
+import * as THREE from 'three';
+import { ThreeEvent } from '@react-three/fiber';
+import {
+  computeClusterCentersFlat,
+  computeWorldPositions,
+  computeInstanceMatrices,
+  isInstanceVisible,
+  InstanceFilterCriteria,
+} from '../../math/conicalLayout';
+
+/**
+ * Curated Sommelier Color Palette:
+ * 10 distinct, authentic wine tones mapped to the 10 macro clusters:
+ * Reds (ruby, garnet, bordeaux, plum, syrah), Whites (straw, golden chardonnay, mineral),
+ * Rosé (salmon blush), and Oaked Amber Gold.
+ */
+export const SOMMELIER_PALETTE: readonly string[] = [
+  '#8B0000', // Cluster 0: Dark Red / Structured Red Cherry (Pinot Noir)
+  '#B22222', // Cluster 1: Firebrick / Ruby Pinot Noir
+  '#F4E8C1', // Cluster 2: Pale Champagne / Crisp Citrus White
+  '#E5C158', // Cluster 3: Golden Chardonnay / Ripe Apple White
+  '#D2B55B', // Cluster 4: Warm Gold / Mineral White
+  '#4A0E17', // Cluster 5: Deep Bordeaux / Blackberry Cabernet
+  '#6B2D5C', // Cluster 6: Oaked Plum / Cedar Spice Red
+  '#F48B94', // Cluster 7: Salmon Rosé / Crisp Blush
+  '#581845', // Cluster 8: Dark Syrah / Black Pepper Red
+  '#C68B59', // Cluster 9: Tawny Amber / Oaked Vanilla Chardonnay
+] as const;
+
+export interface WineDatasetInput {
+  readonly recordCount: number;
+  readonly clusterCount: number;
+  readonly positions: Float32Array;
+  readonly scores: Float32Array;
+  readonly prices: Float32Array;
+  readonly clusterIds: Uint16Array;
+  readonly regionIds: Uint16Array;
+  readonly neighbors?: Uint32Array;
+}
+
+export interface InstancedWinesProps {
+  /** Unpacked binary dataset containing typed arrays */
+  readonly dataset: WineDatasetInput;
+  /** Active UI filter state */
+  readonly filterState?: InstanceFilterCriteria;
+  /** Currently hovered wine record index, or null */
+  readonly hoveredIndex?: number | null;
+  /** Indices of top-5 sensory twin neighbors for the hovered wine */
+  readonly neighborIndices?: readonly number[] | null;
+  /** Coloring scheme mode. Default: 'cluster' */
+  readonly colorMode?: 'cluster' | 'score' | 'price';
+  /** Geometry subdivision detail: 0 (20 faces, ~2.6M tris) or 1 (80 faces, ~10.4M tris). Default: 0 */
+  readonly detail?: 0 | 1;
+  /** Base sphere radius in 3D world units. Default: 0.35 */
+  readonly nodeRadius?: number;
+  /** Hover event callback */
+  readonly onHover?: (index: number | null) => void;
+  /** Selection click callback */
+  readonly onClick?: (index: number | null) => void;
+  /** Optional callback providing precomputed world positions array to parent scene */
+  readonly onWorldPositionsReady?: (worldPositions: Float32Array) => void;
+}
+
+/**
+ * Pre-converts hex strings to normalized linear RGB floats [0..1]
+ */
+const SOMMELIER_PALETTE_RGB = SOMMELIER_PALETTE.map((hex) => {
+  const col = new THREE.Color(hex);
+  return [col.r, col.g, col.b] as const;
+});
+
+/**
+ * Maps wine rating score (80..100) to sommelier quality color:
+ * 80-84: Everyday Bronze (#7E5265)
+ * 85-89: Very Good Crimson (#A83232)
+ * 90-94: Outstanding Gold (#D4AF37)
+ * 95-100: Classic Amethyst / Radiant Gold (#FFD700)
+ */
+function getScoreColor(score: number, tempColor: THREE.Color): void {
+  if (score < 85) {
+    tempColor.set('#7E5265');
+  } else if (score < 90) {
+    tempColor.set('#A83232');
+  } else if (score < 95) {
+    tempColor.set('#D4AF37');
+  } else {
+    tempColor.set('#FFD700');
+  }
+}
+
+/**
+ * Maps wine price to value-to-luxury logarithmic scale:
+ * Budget (<$15): Emerald Green (#2E8B57)
+ * Mid ($15-$40): Approachable Sapphire (#4682B4)
+ * Premium ($40-$100): Royal Amethyst (#8A2BE2)
+ * Collector (>$100): Imperial Gold (#FFD700)
+ */
+function getPriceColor(price: number, tempColor: THREE.Color): void {
+  if (price <= 15) {
+    tempColor.set('#2E8B57');
+  } else if (price <= 40) {
+    tempColor.set('#4682B4');
+  } else if (price <= 100) {
+    tempColor.set('#8A2BE2');
+  } else {
+    tempColor.set('#FFD700');
+  }
+}
+
+export const InstancedWines: React.FC<InstancedWinesProps> = ({
+  dataset,
+  filterState = {},
+  hoveredIndex = null,
+  neighborIndices = null,
+  colorMode = 'cluster',
+  detail = 0,
+  nodeRadius = 0.35,
+  onHover,
+  onClick,
+  onWorldPositionsReady,
+}) => {
+  const meshRef = useRef<THREE.InstancedMesh>(null);
+
+  // 1. Compute cluster centers and world positions via Generalized Fibonacci Conical Spiral
+  const { worldPositions, instanceMatrices } = useMemo(() => {
+    const centersFlat = computeClusterCentersFlat(dataset.clusterCount);
+    const worldPos = computeWorldPositions(
+      dataset.positions,
+      dataset.clusterIds,
+      centersFlat
+    );
+    const matrices = computeInstanceMatrices(worldPos, 1.0);
+    return { worldPositions: worldPos, instanceMatrices: matrices };
+  }, [dataset.positions, dataset.clusterIds, dataset.clusterCount]);
+
+  // Share world positions with parent (e.g. for Bezier splines or camera framing)
+  useEffect(() => {
+    if (onWorldPositionsReady) {
+      onWorldPositionsReady(worldPositions);
+    }
+  }, [worldPositions, onWorldPositionsReady]);
+
+  // 2. Precompute color array based on selected colorMode
+  const instanceColors = useMemo(() => {
+    const count = dataset.recordCount;
+    const colors = new Float32Array(count * 3);
+    const tempColor = new THREE.Color();
+    const paletteLen = SOMMELIER_PALETTE_RGB.length;
+
+    for (let i = 0; i < count; i++) {
+      const i3 = i * 3;
+
+      if (colorMode === 'cluster') {
+        const c = dataset.clusterIds[i] % paletteLen;
+        const rgb = SOMMELIER_PALETTE_RGB[c];
+        colors[i3 + 0] = rgb[0];
+        colors[i3 + 1] = rgb[1];
+        colors[i3 + 2] = rgb[2];
+      } else if (colorMode === 'score') {
+        getScoreColor(dataset.scores[i], tempColor);
+        colors[i3 + 0] = tempColor.r;
+        colors[i3 + 1] = tempColor.g;
+        colors[i3 + 2] = tempColor.b;
+      } else {
+        // 'price'
+        getPriceColor(dataset.prices[i], tempColor);
+        colors[i3 + 0] = tempColor.r;
+        colors[i3 + 1] = tempColor.g;
+        colors[i3 + 2] = tempColor.b;
+      }
+    }
+
+    return colors;
+  }, [dataset.recordCount, dataset.clusterIds, dataset.scores, dataset.prices, colorMode]);
+
+  // 3. Convert integer ID arrays into Float32Array attributes for driver-safe WebGL consumption
+  const { clusterFloats, regionFloats, idFloats } = useMemo(() => {
+    const count = dataset.recordCount;
+    const clusterArr = new Float32Array(dataset.clusterIds);
+    const regionArr = new Float32Array(dataset.regionIds);
+    const idArr = new Float32Array(count);
+    for (let i = 0; i < count; i++) {
+      idArr[i] = i;
+    }
+    return { clusterFloats: clusterArr, regionFloats: regionArr, idFloats: idArr };
+  }, [dataset.recordCount, dataset.clusterIds, dataset.regionIds]);
+
+  // 4. Uniforms container: stable reference for 0ms CPU latency uniform manipulation
+  const uniformsRef = useRef({
+    uScoreRange: { value: new THREE.Vector2(80.0, 100.0) },
+    uPriceRange: { value: new THREE.Vector2(0.0, 3300.0) },
+    uFilterCluster: { value: -1.0 },
+    uFilterRegion: { value: -1.0 },
+    uBaseScale: { value: 1.0 },
+    uHoveredIndex: { value: -1.0 },
+    uNeighborIndices: { value: [-1.0, -1.0, -1.0, -1.0, -1.0] },
+  });
+
+  // 5. Build geometry with custom instanced buffer attributes
+  const geometry = useMemo(() => {
+    const geom = new THREE.IcosahedronGeometry(nodeRadius, detail);
+
+    // Attach custom instanced attributes
+    geom.setAttribute('aScore', new THREE.InstancedBufferAttribute(dataset.scores, 1));
+    geom.setAttribute('aPrice', new THREE.InstancedBufferAttribute(dataset.prices, 1));
+    geom.setAttribute('aCluster', new THREE.InstancedBufferAttribute(clusterFloats, 1));
+    geom.setAttribute('aRegion', new THREE.InstancedBufferAttribute(regionFloats, 1));
+    geom.setAttribute('aInstanceId', new THREE.InstancedBufferAttribute(idFloats, 1));
+
+    // Bounding sphere encompassing the entire conical grape bunch (radius 160 centered at origin)
+    geom.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0, 0), 160.0);
+
+    return geom;
+  }, [nodeRadius, detail, dataset.scores, dataset.prices, clusterFloats, regionFloats, idFloats]);
+
+  // 6. Custom PBR Material with onBeforeCompile shader hook
+  const material = useMemo(() => {
+    const mat = new THREE.MeshStandardMaterial({
+      roughness: 0.35,
+      metalness: 0.15,
+      flatShading: true,
+    });
+
+    mat.customProgramCacheKey = () => 'instanced_wines_pbr_v1';
+
+    mat.onBeforeCompile = (shader) => {
+      // Bind uniforms directly to the material shader
+      shader.uniforms.uScoreRange = uniformsRef.current.uScoreRange;
+      shader.uniforms.uPriceRange = uniformsRef.current.uPriceRange;
+      shader.uniforms.uFilterCluster = uniformsRef.current.uFilterCluster;
+      shader.uniforms.uFilterRegion = uniformsRef.current.uFilterRegion;
+      shader.uniforms.uBaseScale = uniformsRef.current.uBaseScale;
+      shader.uniforms.uHoveredIndex = uniformsRef.current.uHoveredIndex;
+      shader.uniforms.uNeighborIndices = uniformsRef.current.uNeighborIndices;
+
+      // Inject custom attributes and uniforms into vertex shader header
+      shader.vertexShader = `
+        attribute float aScore;
+        attribute float aPrice;
+        attribute float aCluster;
+        attribute float aRegion;
+        attribute float aInstanceId;
+
+        uniform vec2 uScoreRange;
+        uniform vec2 uPriceRange;
+        uniform float uFilterCluster;
+        uniform float uFilterRegion;
+        uniform float uBaseScale;
+        uniform float uHoveredIndex;
+        uniform float uNeighborIndices[5];
+
+        varying float vScore;
+        varying float vIsHovered;
+        varying float vIsNeighbor;
+
+        ${shader.vertexShader}
+      `;
+
+      // Inject 0ms scale-down filtering and hover expansion into vertex shader
+      shader.vertexShader = shader.vertexShader.replace(
+        '#include <begin_vertex>',
+        `
+        #include <begin_vertex>
+
+        vScore = aScore;
+        vIsHovered = (abs(aInstanceId - uHoveredIndex) < 0.5) ? 1.0 : 0.0;
+
+        float isNeighbor = 0.0;
+        for (int i = 0; i < 5; i++) {
+          if (abs(aInstanceId - uNeighborIndices[i]) < 0.5) {
+            isNeighbor = 1.0;
+          }
+        }
+        vIsNeighbor = isNeighbor;
+
+        // GPU Uniform Filtering Check
+        bool isVisible = (aScore >= uScoreRange.x && aScore <= uScoreRange.y) &&
+                         (aPrice >= uPriceRange.x && aPrice <= uPriceRange.y) &&
+                         (uFilterCluster < -0.5 || abs(aCluster - uFilterCluster) < 0.5) &&
+                         (uFilterRegion < -0.5 || abs(aRegion - uFilterRegion) < 0.5);
+
+        float scaleFactor = isVisible ? uBaseScale : 0.0;
+
+        if (isVisible) {
+          if (vIsHovered > 0.5) {
+            scaleFactor *= 2.8;
+          } else if (vIsNeighbor > 0.5) {
+            scaleFactor *= 1.8;
+          }
+        }
+
+        transformed *= scaleFactor;
+        `
+      );
+
+      // Inject varyings and emissive boost into fragment shader
+      shader.fragmentShader = `
+        varying float vScore;
+        varying float vIsHovered;
+        varying float vIsNeighbor;
+        ${shader.fragmentShader}
+      `;
+
+      shader.fragmentShader = shader.fragmentShader.replace(
+        '#include <dithering_fragment>',
+        `
+        #include <dithering_fragment>
+
+        // Feature 14: Selective Emissive Glow on 92+ point wines
+        if (vScore >= 92.0) {
+          float scoreGlow = clamp((vScore - 91.0) / 9.0, 0.0, 1.0);
+          gl_FragColor.rgb += vec3(0.9, 0.75, 0.25) * (scoreGlow * 0.45);
+        }
+
+        // Luminous highlight for hovered node
+        if (vIsHovered > 0.5) {
+          gl_FragColor.rgb += vec3(1.0, 0.95, 0.7) * 0.75;
+        } else if (vIsNeighbor > 0.5) {
+          gl_FragColor.rgb += vec3(0.4, 0.8, 1.0) * 0.5;
+        }
+        `
+      );
+    };
+
+    return mat;
+  }, []);
+
+  // 7. Update uniform values dynamically when props change (0ms latency, zero shader recompile)
+  useEffect(() => {
+    const u = uniformsRef.current;
+
+    if (filterState.scoreRange) {
+      u.uScoreRange.value.set(filterState.scoreRange[0], filterState.scoreRange[1]);
+    } else {
+      u.uScoreRange.value.set(80.0, 100.0);
+    }
+
+    if (filterState.priceRange) {
+      u.uPriceRange.value.set(filterState.priceRange[0], filterState.priceRange[1]);
+    } else {
+      u.uPriceRange.value.set(0.0, 3300.0);
+    }
+
+    u.uFilterCluster.value =
+      filterState.selectedCluster !== null && filterState.selectedCluster !== undefined
+        ? filterState.selectedCluster
+        : -1.0;
+
+    u.uFilterRegion.value =
+      filterState.selectedRegion !== null && filterState.selectedRegion !== undefined
+        ? filterState.selectedRegion
+        : -1.0;
+
+    u.uHoveredIndex.value = hoveredIndex !== null && hoveredIndex !== undefined ? hoveredIndex : -1.0;
+
+    if (neighborIndices && neighborIndices.length > 0) {
+      const arr = [-1.0, -1.0, -1.0, -1.0, -1.0];
+      for (let i = 0; i < Math.min(5, neighborIndices.length); i++) {
+        arr[i] = neighborIndices[i];
+      }
+      u.uNeighborIndices.value = arr;
+    } else {
+      u.uNeighborIndices.value = [-1.0, -1.0, -1.0, -1.0, -1.0];
+    }
+  }, [filterState, hoveredIndex, neighborIndices]);
+
+  // 8. Attach instance matrices and colors to the mesh on mount
+  useEffect(() => {
+    if (!meshRef.current) return;
+    const mesh = meshRef.current;
+
+    mesh.instanceMatrix = new THREE.InstancedBufferAttribute(instanceMatrices, 16);
+    mesh.instanceMatrix.needsUpdate = true;
+
+    mesh.instanceColor = new THREE.InstancedBufferAttribute(instanceColors, 3);
+    mesh.instanceColor.needsUpdate = true;
+
+    // Explicit bounding sphere prevents premature frustum culling
+    mesh.frustumCulled = false;
+  }, [instanceMatrices, instanceColors]);
+
+  // 9. Pointer event handlers with visibility filtering
+  const handlePointerMove = useCallback(
+    (event: ThreeEvent<PointerEvent>) => {
+      event.stopPropagation();
+      const id = event.instanceId;
+      if (id === undefined || id === null) {
+        if (onHover) onHover(null);
+        return;
+      }
+
+      // Verify that instance passes active CPU filters before firing hover
+      const visible = isInstanceVisible(
+        id,
+        dataset.scores,
+        dataset.prices,
+        dataset.clusterIds,
+        dataset.regionIds,
+        filterState
+      );
+
+      if (visible) {
+        if (onHover) onHover(id);
+      } else {
+        if (onHover) onHover(null);
+      }
+    },
+    [dataset, filterState, onHover]
+  );
+
+  const handlePointerOut = useCallback(() => {
+    if (onHover) onHover(null);
+  }, [onHover]);
+
+  const handleClick = useCallback(
+    (event: ThreeEvent<MouseEvent>) => {
+      event.stopPropagation();
+      const id = event.instanceId;
+      if (id === undefined || id === null) return;
+
+      const visible = isInstanceVisible(
+        id,
+        dataset.scores,
+        dataset.prices,
+        dataset.clusterIds,
+        dataset.regionIds,
+        filterState
+      );
+
+      if (visible && onClick) {
+        onClick(id);
+      }
+    },
+    [dataset, filterState, onClick]
+  );
+
+  // 10. Clean up WebGL resources on unmount
+  useEffect(() => {
+    return () => {
+      geometry.dispose();
+      material.dispose();
+    };
+  }, [geometry, material]);
+
+  return (
+    <instancedMesh
+      ref={meshRef}
+      args={[geometry, material, dataset.recordCount]}
+      onPointerMove={handlePointerMove}
+      onPointerOut={handlePointerOut}
+      onClick={handleClick}
+    />
+  );
+};
+
+export default InstancedWines;

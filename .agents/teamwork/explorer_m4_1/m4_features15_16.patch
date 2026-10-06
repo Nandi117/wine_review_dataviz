@@ -1,0 +1,140 @@
+diff --git a/frontend/src/components/canvas/InstancedWines.tsx b/frontend/src/components/canvas/InstancedWines.tsx
+index 8e49520..0415302 100644
+--- a/frontend/src/components/canvas/InstancedWines.tsx
++++ b/frontend/src/components/canvas/InstancedWines.tsx
+@@ -23,6 +23,7 @@ import {
+   isInstanceVisible,
+ } from '../../math/conicalLayout';
+ import type { InstanceFilterCriteria } from '../../math/conicalLayout';
++import { buildClusterSpatialIndex, attachTwoPhaseRaycaster } from '../../math/bvhRaycast';
+ 
+ /**
+  * Curated Sommelier Color Palette:
+@@ -176,6 +177,11 @@ export const InstancedWines: React.FC<InstancedWinesProps> = ({
+     }
+   }, [worldPositions, onWorldPositionsReady]);
+ 
++  // 1b. Build two-phase spatial acceleration index using three-mesh-bvh PointsBVH
++  const spatialIndex = useMemo(() => {
++    return buildClusterSpatialIndex(worldPositions, clusterIds, clusterCount, 25.0);
++  }, [worldPositions, clusterIds, clusterCount]);
++
+   // 2. Precompute color array based on selected colorMode
+   const instanceColors = useMemo(() => {
+     const count = recordCount;
+@@ -402,7 +408,7 @@ export const InstancedWines: React.FC<InstancedWinesProps> = ({
+     }
+   }, [filterState, hoveredIndex, neighborIndices]);
+ 
+-  // 8. Attach instance matrices and colors to the mesh on mount
++  // 8. Attach instance matrices, colors, and accelerated two-phase raycaster to the mesh
+   useEffect(() => {
+     if (!meshRef.current) return;
+     const mesh = meshRef.current;
+@@ -413,8 +419,20 @@ export const InstancedWines: React.FC<InstancedWinesProps> = ({
+     mesh.instanceColor = new THREE.InstancedBufferAttribute(instanceColors, 3);
+     mesh.instanceColor.needsUpdate = true;
+ 
+-    // Explicit bounding sphere prevents premature frustum culling
+     mesh.frustumCulled = false;
++
++    // Feature 15: Attach sub-millisecond two-phase cluster culling + PointsBVH raycaster
++    if (spatialIndex) {
++      attachTwoPhaseRaycaster(
++        mesh,
++        spatialIndex,
++        dataset.scores,
++        dataset.prices,
++        clusterIds,
++        regionIds,
++        () => filterState,
++        nodeRadius
++      );
++    }
++  }, [instanceMatrices, instanceColors, spatialIndex, dataset.scores, dataset.prices, clusterIds, regionIds, filterState, nodeRadius]);
+ 
+   // 9. Pointer event handlers with visibility filtering
+diff --git a/frontend/src/components/canvas/WineScene.tsx b/frontend/src/components/canvas/WineScene.tsx
+index 58bc449..8075f10 100644
+--- a/frontend/src/components/canvas/WineScene.tsx
++++ b/frontend/src/components/canvas/WineScene.tsx
+@@ -1,4 +1,4 @@
+-import React, { Suspense } from 'react';
++import React, { Suspense, useState, useMemo, useCallback } from 'react';
+ import { Canvas } from '@react-three/fiber';
+ import { OrbitControls, Stats } from '@react-three/drei';
+ import { EffectComposer, Bloom } from '@react-three/postprocessing';
+@@ -7,6 +7,7 @@ import type { WineDataset, FilterState } from '../../types/wine';
+ import { DEFAULT_FILTER_STATE } from '../../types/wine';
+ import { ClusterSpheres } from './ClusterSpheres';
+ import { InstancedWines } from './InstancedWines';
++import { NeighborSplines } from './NeighborSplines';
+ 
+ export interface WineSceneProps {
+   /** Decoded binary wine dataset containing 130k records and metadata */
+@@ -148,15 +149,36 @@ export const WineScene: React.FC<WineSceneProps> = ({
+   selectedClusterId = null,
+   onSelectCluster,
+   enableBloom = true,
+   enableSpheres = true,
+-  enableSplines: _enableSplines = true,
++  enableSplines = true,
+   showStats = false,
+   initialCameraPosition = [0, 25, 320],
+   children,
+ }) => {
+   // Cluster count and metadata
+   const clusterCount = dataset?.header?.clusterCount ?? dataset?.meta?.clusters?.length ?? 10;
+   const clustersMeta = dataset?.meta?.clusters ?? [];
+ 
++  // Shared 3D world coordinates for instanced nodes and Bezier splines
++  const [worldPositions, setWorldPositions] = useState<Float32Array | null>(null);
++  const handleWorldPositionsReady = useCallback((positions: Float32Array) => {
++    setWorldPositions(positions);
++  }, []);
++
++  // Active hovered or inspected wine ID
++  const activeWineId = hoveredWineId ?? selectedWineId;
++
++  // Extract top-5 sensory twin neighbor indices for active wine
++  const neighborIndices = useMemo(() => {
++    if (activeWineId === null || activeWineId === undefined || !dataset?.neighbors) {
++      return null;
++    }
++    const k = dataset.header?.kNeighbors ?? 5;
++    const base = activeWineId * k;
++    const indices: number[] = new Array(k);
++    for (let m = 0; m < k; m++) {
++      indices[m] = dataset.neighbors[base + m];
++    }
++    return indices;
++  }, [activeWineId, dataset]);
++
+   return (
+     <div
+@@ -226,7 +248,9 @@ export const WineScene: React.FC<WineSceneProps> = ({
+                 selectedRegion: filterState.selectedRegionId,
+               }}
+-              hoveredIndex={hoveredWineId ?? selectedWineId}
++              hoveredIndex={activeWineId}
++              neighborIndices={neighborIndices}
++              onWorldPositionsReady={handleWorldPositionsReady}
+               onHover={onHoverWine}
+               onClick={onSelectWine}
+             />
+           )}
+ 
++          {/* Feature 16: Dynamic 3D Quadratic Bezier Splines */}
++          {enableSplines && worldPositions && (
++            <NeighborSplines
++              hoveredIndex={activeWineId}
++              neighborIndices={neighborIndices}
++              worldPositions={worldPositions}
++              visible={enableSplines}
++              archHeight={18.0}
++            />
++          )}
++
+           {/* Feature 13: Cluster Boundary Fresnel Spheres */}
+           {enableSpheres && (
+             <ClusterSpheres

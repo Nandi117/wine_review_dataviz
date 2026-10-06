@@ -1,0 +1,252 @@
+import React, { useState, useMemo, useCallback } from 'react';
+import { useWineData } from './hooks/useWineData';
+import { WineScene } from './components/canvas/WineScene';
+import { ControlHUD } from './components/overlay/ControlHUD';
+import { WineDetailsDrawer } from './components/overlay/WineDetailsDrawer';
+import { WineHoverTooltip } from './components/overlay/WineHoverTooltip';
+import { DEFAULT_FILTER_STATE, type FilterState, type WineDetail } from './types/wine';
+import { Wine, Sparkles, AlertCircle, RefreshCw } from 'lucide-react';
+
+export const App: React.FC = () => {
+  const { dataset, loading, progress, stage, statusMessage, error, reload } = useWineData();
+
+  // Interactive filter state synchronized with GPU vertex shader uniforms (Feature 18)
+  const [filterState, setFilterState] = useState<FilterState>(DEFAULT_FILTER_STATE);
+
+  // 3D Visualization toggle states
+  const [colorMode, setColorMode] = useState<'cluster' | 'score' | 'price'>('cluster');
+  const [enableBloom, setEnableBloom] = useState(true);
+  const [enableSpheres, setEnableSpheres] = useState(true);
+  const [enableSplines, setEnableSplines] = useState(true);
+
+  // Selection and hover states
+  const [hoveredWineId, setHoveredWineId] = useState<number | null>(null);
+  const [selectedWineId, setSelectedWineId] = useState<number | null>(null);
+
+  // Filter mutation handlers
+  const handleFilterChange = useCallback((updates: Partial<FilterState>) => {
+    setFilterState((prev) => ({ ...prev, ...updates }));
+  }, []);
+
+  const handleResetFilters = useCallback(() => {
+    setFilterState(DEFAULT_FILTER_STATE);
+  }, []);
+
+  // Compute active matching wine count across 130,000 instances (<0.5ms typed array traversal)
+  const matchingCount = useMemo(() => {
+    if (!dataset) return 0;
+    const n = dataset.scores.length;
+    const [minScore, maxScore] = filterState.scoreRange;
+    const [minPrice, maxPrice] = filterState.priceRange;
+    const cluster = filterState.selectedClusterId;
+    const region = filterState.selectedRegionId;
+
+    if (
+      minScore <= 80 &&
+      maxScore >= 100 &&
+      minPrice <= 4 &&
+      maxPrice >= 3300 &&
+      cluster === null &&
+      region === null
+    ) {
+      return n;
+    }
+
+    const scores = dataset.scores;
+    const prices = dataset.prices;
+    const clusterIds = dataset.clusterIds ?? dataset.clusters;
+    const regionIds = dataset.regionIds ?? dataset.regions;
+
+    let count = 0;
+    for (let i = 0; i < n; i++) {
+      const s = scores[i];
+      if (s < minScore || s > maxScore) continue;
+      const p = prices[i];
+      if (p < minPrice || p > maxPrice) continue;
+      if (cluster !== null && clusterIds[i] !== cluster) continue;
+      if (region !== null && regionIds[i] !== region) continue;
+      count++;
+    }
+    return count;
+  }, [dataset, filterState]);
+
+  // Selected wine metadata record
+  const selectedWine = useMemo(() => {
+    if (selectedWineId === null || !dataset?.meta?.wines) return null;
+    return dataset.meta.wines[selectedWineId] ?? null;
+  }, [selectedWineId, dataset]);
+
+  // Selected wine macro cluster metadata
+  const selectedCluster = useMemo(() => {
+    if (!selectedWine || !dataset?.meta?.clusters) return null;
+    return dataset.meta.clusters[selectedWine.cluster_id] ?? null;
+  }, [selectedWine, dataset]);
+
+  // Selected wine geographic region metadata
+  const selectedRegion = useMemo(() => {
+    if (!selectedWine || !dataset?.meta?.regions) return null;
+    return dataset.meta.regions[selectedWine.region_id] ?? null;
+  }, [selectedWine, dataset]);
+
+  // Precomputed top 5 sensory twin neighbors for the selected wine (Feature 19)
+  const sensoryTwins = useMemo(() => {
+    if (selectedWineId === null || !dataset?.neighbors || !dataset?.meta?.wines) return [];
+    const k = dataset.header?.kNeighbors ?? 5;
+    const base = selectedWineId * k;
+    const twins: WineDetail[] = [];
+    for (let i = 0; i < k; i++) {
+      const twinIdx = dataset.neighbors[base + i];
+      if (twinIdx !== undefined && twinIdx < dataset.meta.wines.length) {
+        twins.push(dataset.meta.wines[twinIdx]);
+      }
+    }
+    return twins;
+  }, [selectedWineId, dataset]);
+
+  // Hovered wine preview metadata for lightweight hover tooltip
+  const hoveredWine = useMemo(() => {
+    if (hoveredWineId === null || selectedWineId !== null || !dataset?.meta?.wines) return null;
+    return dataset.meta.wines[hoveredWineId] ?? null;
+  }, [hoveredWineId, selectedWineId, dataset]);
+
+  const hoveredCluster = useMemo(() => {
+    if (!hoveredWine || !dataset?.meta?.clusters) return null;
+    return dataset.meta.clusters[hoveredWine.cluster_id] ?? null;
+  }, [hoveredWine, dataset]);
+
+  // Error screen if binary worker ingestion fails
+  if (error) {
+    return (
+      <div className="flex h-screen w-screen flex-col items-center justify-center bg-[#0a070e] text-[#f5ebe0] px-4">
+        <div className="max-w-md w-full rounded-2xl border border-red-900/60 bg-red-950/20 p-8 text-center backdrop-blur-xl shadow-2xl">
+          <AlertCircle className="mx-auto mb-4 h-12 w-12 text-red-400" />
+          <h2 className="text-xl font-semibold text-red-200">Data Ingestion Failed</h2>
+          <p className="mt-2 text-sm text-red-300/80">{error}</p>
+          <button
+            onClick={reload}
+            className="mt-6 inline-flex items-center gap-2 rounded-xl bg-red-700/80 px-5 py-2.5 text-sm font-medium text-white transition hover:bg-red-600 focus:outline-none focus:ring-2 focus:ring-red-400"
+          >
+            <RefreshCw className="h-4 w-4" />
+            Retry Ingestion
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  // Loading Screen while Web Worker loads and parses binary + JSON payload
+  if (loading || !dataset) {
+    const percent = Math.round(progress * 100);
+    return (
+      <div className="flex h-screen w-screen flex-col items-center justify-center bg-[#0a070e] text-[#f5ebe0] select-none">
+        <div className="relative flex flex-col items-center max-w-md w-full px-6 text-center">
+          {/* Glowing Animated Icon */}
+          <div className="relative mb-6">
+            <div className="absolute -inset-4 rounded-full bg-gradient-to-r from-[#8b1e3f] to-[#e5c158] opacity-30 blur-xl animate-pulse" />
+            <div className="relative flex h-20 w-20 items-center justify-center rounded-2xl border border-[#e5c158]/30 bg-[#160f1d] shadow-2xl">
+              <Wine className="h-10 w-10 text-[#e5c158] animate-bounce" />
+            </div>
+          </div>
+
+          <h1 className="text-2xl font-bold tracking-tight text-[#fdf0d5] mb-1">
+            Wine Review 3D WebGL
+          </h1>
+          <p className="text-xs uppercase tracking-widest text-[#d4a373] font-medium mb-6">
+            130,000 Wines • Conical Spiral Manifold
+          </p>
+
+          {/* Progress Bar Container */}
+          <div className="w-full bg-[#1c1424] rounded-full h-2.5 mb-3 border border-[#3b2a47] overflow-hidden shadow-inner">
+            <div
+              className="bg-gradient-to-r from-[#8b1e3f] via-[#c68b59] to-[#e5c158] h-full rounded-full transition-all duration-300 ease-out"
+              style={{ width: `${percent}%` }}
+            />
+          </div>
+
+          {/* Percentage & Status Feedback */}
+          <div className="w-full flex justify-between items-center text-xs text-[#a394a8] mb-2 font-mono">
+            <span>{stage}</span>
+            <span className="font-semibold text-[#e5c158]">{percent}%</span>
+          </div>
+
+          <p className="text-xs text-[#c5b8cc] italic line-clamp-1 h-5">
+            {statusMessage}
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="relative h-screen w-screen overflow-hidden bg-[#0a070e]">
+      {/* 3D Master WebGL Canvas Scene (Features 10, 13, 14, 15, 16, 18) */}
+      <WineScene
+        dataset={dataset}
+        filterState={filterState}
+        hoveredWineId={hoveredWineId}
+        selectedWineId={selectedWineId}
+        onHoverWine={setHoveredWineId}
+        onSelectWine={setSelectedWineId}
+        selectedClusterId={filterState.selectedClusterId}
+        onSelectCluster={(cId) => handleFilterChange({ selectedClusterId: cId })}
+        colorMode={colorMode}
+        enableBloom={enableBloom}
+        enableSpheres={enableSpheres}
+        enableSplines={enableSplines}
+      />
+
+      {/* Floating Glassmorphic Sommelier Control HUD (Feature 17) */}
+      <ControlHUD
+        dataset={dataset}
+        filterState={filterState}
+        onFilterChange={handleFilterChange}
+        onResetFilters={handleResetFilters}
+        colorMode={colorMode}
+        onColorModeChange={setColorMode}
+        enableBloom={enableBloom}
+        onToggleBloom={setEnableBloom}
+        enableSpheres={enableSpheres}
+        onToggleSpheres={setEnableSpheres}
+        enableSplines={enableSplines}
+        onToggleSplines={setEnableSplines}
+        matchingCount={matchingCount}
+      />
+
+      {/* Slide-out Sensory Twin & Budget Dupe Drawer (Feature 19) */}
+      <WineDetailsDrawer
+        isOpen={selectedWineId !== null}
+        onClose={() => setSelectedWineId(null)}
+        wine={selectedWine}
+        cluster={selectedCluster}
+        region={selectedRegion}
+        sensoryTwins={sensoryTwins}
+        onSelectTwin={(twinId) => setSelectedWineId(twinId)}
+        onHoverTwin={(twinId) => setHoveredWineId(twinId)}
+      />
+
+      {/* Lightweight Hover Preview Tooltip (when drawer is closed) */}
+      {selectedWineId === null && hoveredWine && (
+        <WineHoverTooltip
+          wine={hoveredWine}
+          cluster={hoveredCluster}
+        />
+      )}
+
+      {/* Minimal Legend & Navigation Hint HUD */}
+      <footer className="pointer-events-none absolute bottom-4 left-4 right-4 z-10 flex justify-between items-end text-xs text-[#a69aa8]">
+        <div className="pointer-events-auto rounded-lg border border-white/5 bg-[#0f0a14]/70 px-3 py-1.5 backdrop-blur-md">
+          <span className="flex items-center gap-2 text-[11px]">
+            <Sparkles className="h-3.5 w-3.5 text-[#e5c158]" />
+            Emissive Bloom: 92+ Point Benchmark Wines (22,276)
+          </span>
+        </div>
+
+        <div className="pointer-events-auto rounded-lg border border-white/5 bg-[#0f0a14]/70 px-3 py-1.5 backdrop-blur-md text-[11px]">
+          <span>Rotate: Drag • Zoom: Scroll • Pan: Right-Click • Click: Deep Wine Details</span>
+        </div>
+      </footer>
+    </div>
+  );
+};
+
+export default App;
