@@ -8,6 +8,7 @@ import { DEFAULT_FILTER_STATE } from '../../types/wine';
 import { ClusterSpheres } from './ClusterSpheres';
 import { InstancedWines } from './InstancedWines';
 import { NeighborSplines } from './NeighborSplines';
+import { GrapeStem } from './GrapeStem';
 
 export interface WineSceneProps {
   /** Decoded binary wine dataset containing 130k records and metadata */
@@ -239,6 +240,8 @@ export const WineScene: React.FC<WineSceneProps> = ({
         />
 
         <Suspense fallback={<SceneLoadingIndicator />}>
+          <GrapeStem clusterCount={clusterCount} />
+
           {/* Feature 10 & 18: 130k Instanced Mesh with GPU Uniform Filtering */}
           {dataset && (
             <InstancedWines

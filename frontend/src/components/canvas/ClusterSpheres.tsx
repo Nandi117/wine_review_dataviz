@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
 import { Html } from '@react-three/drei';
@@ -111,8 +111,6 @@ interface SingleClusterSphereProps {
   meta?: ClusterMeta;
   isSelected: boolean;
   isHovered: boolean;
-  onSelect: (id: number) => void;
-  onHover: (id: number | null) => void;
   showLabels: boolean;
   sharedGeometry: THREE.SphereGeometry;
 }
@@ -127,8 +125,6 @@ const SingleClusterSphere: React.FC<SingleClusterSphereProps> = ({
   meta,
   isSelected,
   isHovered,
-  onSelect,
-  onHover,
   showLabels,
   sharedGeometry,
 }) => {
@@ -168,17 +164,6 @@ const SingleClusterSphere: React.FC<SingleClusterSphereProps> = ({
       <mesh
         geometry={sharedGeometry}
         renderOrder={2} // Render after opaque geometry to blend cleanly
-        onClick={(e) => {
-          e.stopPropagation();
-          onSelect(center.id);
-        }}
-        onPointerOver={(e) => {
-          e.stopPropagation();
-          onHover(center.id);
-        }}
-        onPointerOut={() => {
-          onHover(null);
-        }}
       >
         <shaderMaterial
           ref={materialRef}
@@ -216,10 +201,6 @@ const SingleClusterSphere: React.FC<SingleClusterSphereProps> = ({
               whiteSpace: 'nowrap',
               transform: 'scale(1)',
               transition: 'all 0.15s ease-out',
-            }}
-            onClick={(e) => {
-              e.stopPropagation();
-              onSelect(center.id);
             }}
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
@@ -277,13 +258,10 @@ export const ClusterSpheres: React.FC<ClusterSpheresProps> = ({
   clusterCount = 10,
   clustersMeta = [],
   selectedCluster = null,
-  onSelectCluster,
   visible = true,
   radius = 24.0,
   showLabels = true,
 }) => {
-  const [hoveredCluster, setHoveredCluster] = useState<number | null>(null);
-
   // Derive cluster centers C_c
   const clusterCenters = useMemo(() => {
     const k = clustersMeta.length > 0 ? clustersMeta.length : clusterCount;
@@ -303,7 +281,6 @@ export const ClusterSpheres: React.FC<ClusterSpheresProps> = ({
         const colorHex = SOMMELIER_CLUSTER_COLORS[center.id % SOMMELIER_CLUSTER_COLORS.length];
         const meta = clustersMeta.find((m) => m.id === center.id);
         const isSelected = selectedCluster === center.id;
-        const isHovered = hoveredCluster === center.id;
 
         return (
           <SingleClusterSphere
@@ -313,13 +290,7 @@ export const ClusterSpheres: React.FC<ClusterSpheresProps> = ({
             radius={radius}
             meta={meta}
             isSelected={isSelected}
-            isHovered={isHovered}
-            onSelect={(id) => {
-              if (onSelectCluster) {
-                onSelectCluster(selectedCluster === id ? null : id);
-              }
-            }}
-            onHover={setHoveredCluster}
+            isHovered={false}
             showLabels={showLabels}
             sharedGeometry={sharedGeometry}
           />

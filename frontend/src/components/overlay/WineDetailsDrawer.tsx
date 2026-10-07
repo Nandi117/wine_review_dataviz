@@ -168,14 +168,11 @@ export const WineDetailsDrawer: React.FC<WineDetailsDrawerProps> = ({
           </div>
 
           {/* Cluster Card */}
-          <div className="rounded-xl border border-white/5 bg-[#160f1d] p-3 text-center">
-            <span className="text-[10px] text-[#a69aa8] block">Macro Cluster</span>
-            <div className="font-mono text-lg font-semibold text-white flex items-center justify-center gap-1 truncate">
-              #{wine.cluster_id}
+          <div className="rounded-xl border border-white/5 bg-[#160f1d] p-3 text-center flex flex-col justify-center">
+            <span className="text-[10px] text-[#a69aa8] block mb-1">Macro Cluster</span>
+            <div className="text-xs font-semibold text-[#d4a373] leading-tight">
+              {(cluster?.title || cluster?.name || 'Grape Cluster').replace(/\s*\([^)]*\)$/, '')}
             </div>
-            <span className="text-[9px] text-[#d4a373] block truncate mt-1">
-              {cluster?.title || cluster?.name || 'Grape Cluster'}
-            </span>
           </div>
         </div>
 

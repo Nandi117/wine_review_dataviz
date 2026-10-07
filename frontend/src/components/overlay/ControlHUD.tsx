@@ -178,8 +178,8 @@ export const ControlHUD: React.FC<ControlHUDProps> = ({
                       className="h-2.5 w-2.5 rounded-full flex-shrink-0 shadow-sm"
                       style={{ backgroundColor: paletteColor }}
                     />
-                    <span className="truncate">
-                      #{c.id} {c.title || c.name}
+                    <span className="leading-tight">
+                      {(c.title || c.name).replace(/\s*\([^)]*\)$/, '')}
                     </span>
                   </button>
                 );
