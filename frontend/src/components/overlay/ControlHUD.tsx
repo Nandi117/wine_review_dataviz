@@ -16,11 +16,11 @@ import {
   Wine,
   ChevronDown,
   ChevronUp,
-  Sparkles,
   Layers,
   RotateCcw,
   Eye,
-  GitBranch,
+  Play,
+  Pause,
 } from 'lucide-react';
 import type { WineDataset, FilterState } from '../../types/wine';
 import { SOMMELIER_PALETTE } from '../canvas/InstancedWines';
@@ -35,12 +35,8 @@ export interface ControlHUDProps {
   onResetFilters: () => void;
   colorMode: 'cluster' | 'score' | 'price';
   onColorModeChange: (mode: 'cluster' | 'score' | 'price') => void;
-  enableBloom: boolean;
-  onToggleBloom: (enabled: boolean) => void;
-  enableSpheres: boolean;
-  onToggleSpheres: (enabled: boolean) => void;
-  enableSplines: boolean;
-  onToggleSplines: (enabled: boolean) => void;
+  autoRotate?: boolean;
+  onToggleAutoRotate?: (enabled: boolean) => void;
   matchingCount?: number;
   className?: string;
 }
@@ -52,12 +48,8 @@ export const ControlHUD: React.FC<ControlHUDProps> = ({
   onResetFilters,
   colorMode,
   onColorModeChange,
-  enableBloom,
-  onToggleBloom,
-  enableSpheres,
-  onToggleSpheres,
-  enableSplines,
-  onToggleSplines,
+  autoRotate = false,
+  onToggleAutoRotate,
   matchingCount,
   className,
 }) => {
@@ -179,7 +171,7 @@ export const ControlHUD: React.FC<ControlHUDProps> = ({
                       style={{ backgroundColor: paletteColor }}
                     />
                     <span className="leading-tight">
-                      {(c.title || c.name).replace(/\s*\([^)]*\)$/, '')}
+                      {c.title || c.name}
                     </span>
                   </button>
                 );
@@ -210,10 +202,29 @@ export const ControlHUD: React.FC<ControlHUDProps> = ({
 
           {/* 3D Visualization View Toggles */}
           <div className="space-y-2">
-            <span className="flex items-center gap-1.5 text-xs font-medium text-[#e5c158]">
-              <Eye className="h-3.5 w-3.5" />
-              <span>3D Visual Modes</span>
-            </span>
+            <div className="flex items-center justify-between">
+              <span className="flex items-center gap-1.5 text-xs font-medium text-[#e5c158]">
+                <Eye className="h-3.5 w-3.5" />
+                <span>3D Visual Modes</span>
+              </span>
+              
+              {onToggleAutoRotate && (
+                <button
+                  type="button"
+                  onClick={() => onToggleAutoRotate(!autoRotate)}
+                  title={autoRotate ? "Stop Auto-Rotation" : "Start Auto-Rotation"}
+                  className={cn(
+                    "flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-full border transition",
+                    autoRotate 
+                      ? "border-[#e5c158]/50 text-[#e5c158] bg-[#251833]" 
+                      : "border-white/10 text-[#a69aa8] hover:text-white hover:bg-white/5"
+                  )}
+                >
+                  {autoRotate ? <Pause className="h-2.5 w-2.5" /> : <Play className="h-2.5 w-2.5" />}
+                  <span>{autoRotate ? "Rotating" : "Paused"}</span>
+                </button>
+              )}
+            </div>
 
             {/* Color Mode Segmented Control */}
             <div className="grid grid-cols-3 gap-1 rounded-lg bg-[#140c1b] p-1 border border-white/5 text-[11px]">
@@ -234,56 +245,6 @@ export const ControlHUD: React.FC<ControlHUDProps> = ({
               ))}
             </div>
 
-            {/* Feature Toggles: Bloom, Spheres, Splines */}
-            <div className="grid grid-cols-3 gap-1.5 pt-1 text-[10px]">
-              <button
-                type="button"
-                onClick={() => onToggleBloom(!enableBloom)}
-                className={cn(
-                  'flex flex-col items-center gap-1 rounded-lg p-2 transition border',
-                  enableBloom
-                    ? 'border-[#e5c158]/50 bg-[#251833] text-[#fdf0d5]'
-                    : 'border-white/5 bg-[#160f1d] text-[#87788e]'
-                )}
-              >
-                <Sparkles
-                  className={cn('h-3.5 w-3.5', enableBloom ? 'text-[#e5c158]' : 'text-gray-500')}
-                />
-                <span>Bloom 92+</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => onToggleSpheres(!enableSpheres)}
-                className={cn(
-                  'flex flex-col items-center gap-1 rounded-lg p-2 transition border',
-                  enableSpheres
-                    ? 'border-[#e5c158]/50 bg-[#251833] text-[#fdf0d5]'
-                    : 'border-white/5 bg-[#160f1d] text-[#87788e]'
-                )}
-              >
-                <Layers
-                  className={cn('h-3.5 w-3.5', enableSpheres ? 'text-[#e5c158]' : 'text-gray-500')}
-                />
-                <span>Spheres</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => onToggleSplines(!enableSplines)}
-                className={cn(
-                  'flex flex-col items-center gap-1 rounded-lg p-2 transition border',
-                  enableSplines
-                    ? 'border-[#e5c158]/50 bg-[#251833] text-[#fdf0d5]'
-                    : 'border-white/5 bg-[#160f1d] text-[#87788e]'
-                )}
-              >
-                <GitBranch
-                  className={cn('h-3.5 w-3.5', enableSplines ? 'text-[#e5c158]' : 'text-gray-500')}
-                />
-                <span>3D Splines</span>
-              </button>
-            </div>
           </div>
         </div>
       )}

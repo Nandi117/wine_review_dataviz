@@ -35,6 +35,8 @@ export interface WineSceneProps {
   enableSpheres?: boolean;
   /** Toggle for 3D Quadratic Bezier twin splines (Feature 16) */
   enableSplines?: boolean;
+  /** Toggle for automatic turntable rotation */
+  autoRotate?: boolean;
   /** Optional toggle for performance stats HUD */
   showStats?: boolean;
   /** Optional custom initial camera position [x, y, z] */
@@ -42,6 +44,7 @@ export interface WineSceneProps {
   /** Optional children for composition */
   children?: React.ReactNode;
 }
+
 
 /**
  * Cellar Lighting Rig
@@ -154,8 +157,9 @@ export const WineScene: React.FC<WineSceneProps> = ({
   enableBloom = true,
   enableSpheres = true,
   enableSplines = true,
+  autoRotate = true,
   showStats = false,
-  initialCameraPosition = [0, 25, 320],
+  initialCameraPosition = [238.4, -123.3, -193.8],
   children,
 }) => {
   // Cluster count and metadata
@@ -229,6 +233,8 @@ export const WineScene: React.FC<WineSceneProps> = ({
           maxDistance={550.0}   // Prevents zooming out beyond visibility
           maxPolarAngle={Math.PI * 0.95} // Allows viewing from top, side, and below
           target={[0, 0, 0]}    // Focus rotation around grape bunch center
+          autoRotate={autoRotate}
+          autoRotateSpeed={0.6}
           onStart={() => {
             isOrbitingRef.current = true;
           }}

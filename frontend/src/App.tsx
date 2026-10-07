@@ -15,9 +15,7 @@ export const App: React.FC = () => {
 
   // 3D Visualization toggle states
   const [colorMode, setColorMode] = useState<'cluster' | 'score' | 'price'>('cluster');
-  const [enableBloom, setEnableBloom] = useState(true);
-  const [enableSpheres, setEnableSpheres] = useState(true);
-  const [enableSplines, setEnableSplines] = useState(true);
+  const [autoRotate, setAutoRotate] = useState(true);
 
   // Selection and hover states
   const [hoveredWineId, setHoveredWineId] = useState<number | null>(null);
@@ -190,9 +188,10 @@ export const App: React.FC = () => {
         selectedClusterId={filterState.selectedClusterId}
         onSelectCluster={(cId) => handleFilterChange({ selectedClusterId: cId })}
         colorMode={colorMode}
-        enableBloom={enableBloom}
-        enableSpheres={enableSpheres}
-        enableSplines={enableSplines}
+        enableBloom={true}
+        enableSpheres={true}
+        enableSplines={true}
+        autoRotate={autoRotate}
       />
 
       {/* Floating Glassmorphic Sommelier Control HUD (Feature 17) */}
@@ -203,12 +202,8 @@ export const App: React.FC = () => {
         onResetFilters={handleResetFilters}
         colorMode={colorMode}
         onColorModeChange={setColorMode}
-        enableBloom={enableBloom}
-        onToggleBloom={setEnableBloom}
-        enableSpheres={enableSpheres}
-        onToggleSpheres={setEnableSpheres}
-        enableSplines={enableSplines}
-        onToggleSplines={setEnableSplines}
+        autoRotate={autoRotate}
+        onToggleAutoRotate={setAutoRotate}
         matchingCount={matchingCount}
       />
 

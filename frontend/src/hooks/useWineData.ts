@@ -63,6 +63,35 @@ export function useWineData(
           break;
 
         case 'COMPLETE':
+          if (msg.meta && msg.meta.clusters) {
+            const counts = new Map<string, number>();
+            
+            msg.meta.clusters.forEach((c: any) => {
+              const base = (c.title || c.name || '').replace(/\s*\([^)]*\)$/, '').trim();
+              counts.set(base, (counts.get(base) || 0) + 1);
+            });
+            
+            msg.meta.clusters.forEach((c: any) => {
+              const base = (c.title || c.name || '').replace(/\s*\([^)]*\)$/, '').trim();
+              const total = counts.get(base) || 1;
+              if (total > 1) {
+                // Use distinct aromas to differentiate identical base names
+                const stopWords = ['fruit', 'red', 'black', 'white', 'ripe', 'dark', 'wine', 'flavor', 'finish', 'aroma', 'cherry', 'citrus', 'acidity', 'tannins', 'nose', 'palate', 'drink', 'blend'];
+                const distinctAromas = (c.aromas_top || [])
+                  .filter((a: string) => !stopWords.includes(a.toLowerCase()))
+                  .map((a: string) => a.charAt(0).toUpperCase() + a.slice(1))
+                  .slice(0, 2);
+                  
+                const suffix = distinctAromas.length > 0 ? ` (${distinctAromas.join(' & ')})` : ` I`;
+                c.title = `${base}${suffix}`;
+                c.name = c.title;
+              } else {
+                c.title = base;
+                c.name = base;
+              }
+            });
+          }
+
           setDataset({
             header: msg.header,
             buffer: msg.buffer,
