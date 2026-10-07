@@ -240,76 +240,84 @@ export const WineDetailsDrawer: React.FC<WineDetailsDrawerProps> = ({
           </div>
 
           <div className="space-y-2">
-            {twinComparisons.map(({ twin, priceDelta, scoreDelta, isBudgetDupe, isCheaper }) => {
-              return (
-                <div
-                  key={twin.id}
-                  onClick={() => onSelectTwin(twin.id)}
-                  onMouseEnter={() => onHoverTwin?.(twin.id)}
-                  onMouseLeave={() => onHoverTwin?.(null)}
-                  className={cn(
-                    'group relative cursor-pointer rounded-xl border p-3 transition-all duration-200',
-                    isBudgetDupe
-                      ? 'border-[#2e8b57] bg-gradient-to-r from-[#112519] to-[#160f1d] hover:border-[#4ade80] shadow-lg'
-                      : 'border-white/5 bg-[#160f1d] hover:border-[#e5c158]/50 hover:bg-[#201529]'
-                  )}
-                >
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="space-y-0.5 truncate">
-                      <div className="flex items-center gap-1.5">
-                        <span className="text-[10px] font-medium text-[#d4a373]">
-                          #{twin.id}
-                        </span>
-                        <h4 className="text-xs font-semibold text-white truncate group-hover:text-[#e5c158] transition">
-                          {twin.title}
-                        </h4>
-                      </div>
-                      <p className="text-[11px] text-[#a69aa8] truncate">
-                        {twin.winery} • {twin.variety}
-                      </p>
-                    </div>
-
-                    <div className="flex flex-col items-end flex-shrink-0">
-                      <div className="font-mono text-xs font-bold text-[#e5c158]">
-                        {twin.points} pts
-                      </div>
-                      <div className="font-mono text-xs font-semibold text-white">
-                        ${twin.price.toFixed(0)}
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Highlights Row: Budget Dupe or Savings/Upgrade Badge */}
-                  <div className="mt-2 flex items-center justify-between pt-1.5 border-t border-white/5">
-                    {isBudgetDupe ? (
-                      <span className="inline-flex items-center gap-1 rounded-md bg-[#2e8b57]/30 border border-[#2e8b57] px-2 py-0.5 text-[10px] font-bold text-[#4ade80] shadow-sm">
-                        <TrendingDown className="h-3 w-3" />
-                        🎯 BUDGET DUPE: Save ${Math.abs(priceDelta).toFixed(0)}
-                        {scoreDelta > 0 && ` (+${scoreDelta} pts)`}
-                      </span>
-                    ) : isCheaper ? (
-                      <span className="inline-flex items-center gap-1 rounded-md bg-[#2e8b57]/20 border border-[#2e8b57]/40 px-2 py-0.5 text-[10px] font-medium text-[#4ade80]">
-                        <TrendingDown className="h-3 w-3" />
-                        -${Math.abs(priceDelta).toFixed(0)} cheaper
-                      </span>
-                    ) : scoreDelta > 0 ? (
-                      <span className="inline-flex items-center gap-1 rounded-md bg-[#e5c158]/20 border border-[#e5c158]/40 px-2 py-0.5 text-[10px] font-medium text-[#e5c158]">
-                        <TrendingUp className="h-3 w-3" />
-                        +{scoreDelta} pts upgrade
-                      </span>
-                    ) : (
-                      <span className="text-[10px] text-[#87788e]">
-                        Flavor profile match
-                      </span>
+            {twinComparisons.length === 0 ? (
+              <div className="rounded-xl border border-white/5 bg-[#160f1d] p-4 text-center text-xs text-[#a69aa8] italic">
+                No sensory twins match the current filter.
+              </div>
+            ) : (
+              twinComparisons.map(({ twin, priceDelta, scoreDelta, isBudgetDupe, isCheaper }) => {
+                return (
+                  <div
+                    key={twin.id}
+                    onClick={() => onSelectTwin(twin.id)}
+                    onMouseEnter={() => onHoverTwin?.(twin.id)}
+                    onMouseLeave={() => onHoverTwin?.(null)}
+                    className={cn(
+                      'group relative cursor-pointer rounded-xl border p-3 transition-all duration-200',
+                      isBudgetDupe
+                        ? 'border-[#2e8b57] bg-gradient-to-r from-[#112519] to-[#160f1d] hover:border-[#4ade80] shadow-lg'
+                        : 'border-white/5 bg-[#160f1d] hover:border-[#e5c158]/50 hover:bg-[#201529]'
                     )}
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="space-y-0.5 truncate">
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-[10px] font-medium text-[#d4a373]">
+                            #{twin.id}
+                          </span>
+                          <h4 className="text-xs font-semibold text-white truncate group-hover:text-[#e5c158] transition">
+                            {twin.title}
+                          </h4>
+                        </div>
+                        <p className="text-[11px] text-[#a69aa8] truncate">
+                          {twin.winery} • {twin.variety}
+                        </p>
+                      </div>
 
-                    <span className="inline-flex items-center gap-1 text-[10px] font-medium text-[#c0b4c8] group-hover:text-white transition">
-                      Inspect <ArrowRight className="h-3 w-3" />
-                    </span>
+                      <div className="flex flex-col items-end flex-shrink-0">
+                        <div className="font-mono text-xs font-bold text-[#e5c158]">
+                          {twin.points} pts
+                        </div>
+                        <div className="font-mono text-xs font-semibold text-white">
+                          ${twin.price.toFixed(0)}
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Highlights Row: Budget Dupe or Savings/Upgrade Badge */}
+                    <div className="mt-2 flex items-center justify-between pt-1.5 border-t border-white/5">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        {isBudgetDupe ? (
+                          <span className="inline-flex items-center gap-1 rounded-md bg-[#2e8b57]/30 border border-[#2e8b57] px-2 py-0.5 text-[10px] font-bold text-[#4ade80] shadow-sm">
+                            <TrendingDown className="h-3 w-3" />
+                            🎯 BUDGET DUPE: Save ${Math.abs(priceDelta).toFixed(0)}
+                            {scoreDelta > 0 && ` (+${scoreDelta} pts)`}
+                          </span>
+                        ) : isCheaper ? (
+                          <span className="inline-flex items-center gap-1 rounded-md bg-[#2e8b57]/20 border border-[#2e8b57]/40 px-2 py-0.5 text-[10px] font-medium text-[#4ade80]">
+                            <TrendingDown className="h-3 w-3" />
+                            -${Math.abs(priceDelta).toFixed(0)} cheaper
+                          </span>
+                        ) : scoreDelta > 0 ? (
+                          <span className="inline-flex items-center gap-1 rounded-md bg-[#e5c158]/20 border border-[#e5c158]/40 px-2 py-0.5 text-[10px] font-medium text-[#e5c158]">
+                            <TrendingUp className="h-3 w-3" />
+                            +{scoreDelta} pts upgrade
+                          </span>
+                        ) : (
+                          <span className="text-[10px] text-[#87788e]">
+                            Flavor profile match
+                          </span>
+                        )}
+                      </div>
+
+                      <span className="inline-flex items-center gap-1 text-[10px] font-medium text-[#c0b4c8] group-hover:text-white transition">
+                        Inspect <ArrowRight className="h-3 w-3" />
+                      </span>
+                    </div>
                   </div>
-                </div>
-              );
-            })}
+                );
+              })
+            )}
           </div>
         </div>
       </div>

@@ -1,10 +1,13 @@
-import React, { Suspense, useRef, useState, useMemo } from 'react';
-import { Canvas } from '@react-three/fiber';
+import React, { Suspense, useRef, useState, useMemo, useEffect } from 'react';
+import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { OrbitControls, Stats } from '@react-three/drei';
+import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
+import * as THREE from 'three';
 import { EffectComposer, Bloom } from '@react-three/postprocessing';
 
 import type { WineDataset, FilterState } from '../../types/wine';
 import { DEFAULT_FILTER_STATE } from '../../types/wine';
+import { computeClusterCenters, isInstanceVisible } from '../../math/conicalLayout';
 import { ClusterSpheres } from './ClusterSpheres';
 import { InstancedWines } from './InstancedWines';
 import { NeighborSplines } from './NeighborSplines';
@@ -125,6 +128,105 @@ const SelectiveBloomPass: React.FC<SelectiveBloomPassProps> = ({ enabled }) => {
 };
 
 /**
+ * Smoothly animates camera and OrbitControls target to focus on selected cluster
+ */
+interface ClusterCameraFocusProps {
+  selectedClusterId: number | null | undefined;
+  clusterCount: number;
+  controlsRef: React.RefObject<OrbitControlsImpl | null>;
+  initialCameraPosition: [number, number, number];
+}
+
+const ClusterCameraFocus: React.FC<ClusterCameraFocusProps> = ({
+  selectedClusterId,
+  clusterCount,
+  controlsRef,
+  initialCameraPosition,
+}) => {
+  const { camera } = useThree();
+  const centers = useMemo(() => computeClusterCenters(clusterCount), [clusterCount]);
+
+  const targetCamPos = useRef<THREE.Vector3>(new THREE.Vector3(...initialCameraPosition));
+  const targetLookAt = useRef<THREE.Vector3>(new THREE.Vector3(0, 0, 0));
+  const isTransitioning = useRef<boolean>(false);
+  const lastClusterRef = useRef<number | null | undefined>(undefined);
+
+  // Stop automated lerping immediately if the user touches the controls or moves the camera
+  useEffect(() => {
+    const controls = controlsRef.current;
+    if (!controls) return;
+
+    const handleUserStart = () => {
+      isTransitioning.current = false;
+    };
+
+    controls.addEventListener('start', handleUserStart);
+    return () => {
+      controls.removeEventListener('start', handleUserStart);
+    };
+  }, [controlsRef]);
+
+  useEffect(() => {
+    // Avoid running transition on initial mount when no cluster is selected
+    if (lastClusterRef.current === undefined) {
+      lastClusterRef.current = selectedClusterId;
+      return;
+    }
+
+    if (lastClusterRef.current === selectedClusterId) return;
+    lastClusterRef.current = selectedClusterId;
+
+    if (selectedClusterId !== null && selectedClusterId !== undefined && selectedClusterId >= 0 && selectedClusterId < centers.length) {
+      const c = centers[selectedClusterId];
+      const clusterPos = new THREE.Vector3(c.x, c.y, c.z);
+      targetLookAt.current.copy(clusterPos);
+
+      // Position camera offset from cluster center with comfortable distance (75 units)
+      const outwardDir = new THREE.Vector3(c.x, c.y * 0.4, c.z);
+      if (outwardDir.lengthSq() < 0.1) outwardDir.set(0, 0, 1);
+      outwardDir.normalize();
+
+      targetCamPos.current.copy(clusterPos).addScaledVector(outwardDir, 75.0);
+      targetCamPos.current.y += 12.0; // Gentle elevation for depth
+      isTransitioning.current = true;
+    } else {
+      // Reset back to overview
+      targetLookAt.current.set(0, 0, 0);
+      targetCamPos.current.set(...initialCameraPosition);
+      isTransitioning.current = true;
+    }
+  }, [selectedClusterId, centers, initialCameraPosition]);
+
+  useFrame((_, delta) => {
+    if (!isTransitioning.current) return;
+
+    // Smooth exponential damping lerp (independent of framerate)
+    const t = 1.0 - Math.exp(-delta * 4.5);
+
+    camera.position.lerp(targetCamPos.current, t);
+
+    if (controlsRef.current) {
+      controlsRef.current.target.lerp(targetLookAt.current, t);
+      controlsRef.current.update();
+    }
+
+    // Check convergence to stop lerp calculation
+    const distCam = camera.position.distanceTo(targetCamPos.current);
+    const distLook = controlsRef.current ? controlsRef.current.target.distanceTo(targetLookAt.current) : 0;
+    if (distCam < 0.25 && distLook < 0.25) {
+      camera.position.copy(targetCamPos.current);
+      if (controlsRef.current) {
+        controlsRef.current.target.copy(targetLookAt.current);
+        controlsRef.current.update();
+      }
+      isTransitioning.current = false;
+    }
+  });
+
+  return null;
+};
+
+/**
  * Minimal Loading Indicator inside 3D Canvas
  */
 const SceneLoadingIndicator: React.FC = () => {
@@ -172,6 +274,9 @@ export const WineScene: React.FC<WineSceneProps> = ({
   // Drag interaction guard to prevent hover thrashing and ghost clicks during camera orbits
   const isOrbitingRef = useRef(false);
 
+  // Reference to OrbitControls for smooth camera animations
+  const controlsRef = useRef<OrbitControlsImpl | null>(null);
+
   // Store precomputed 3D world positions shared by InstancedWines for NeighborSplines
   const [worldPositions, setWorldPositions] = useState<Float32Array | null>(null);
 
@@ -179,16 +284,60 @@ export const WineScene: React.FC<WineSceneProps> = ({
   const activeWineId = hoveredWineId ?? selectedWineId;
 
   // Extract top-5 sensory twin neighbor indices from binary buffer
+  // Only connect to twins that pass current filters!
   const activeNeighborIndices = useMemo(() => {
     if (activeWineId === null || activeWineId === undefined || !dataset?.neighbors) return null;
+    const clusterIds = dataset.clusterIds ?? dataset.clusters;
+    const regionIds = dataset.regionIds ?? dataset.regions;
+
+    const filterCriteria = {
+      scoreRange: filterState.scoreRange,
+      priceRange: filterState.priceRange,
+      selectedCluster: filterState.selectedClusterId,
+      selectedRegion: filterState.selectedRegionId,
+    };
+
+    // If active wine itself is outside the active filter, do not draw splines
+    if (
+      !isInstanceVisible(
+        activeWineId,
+        dataset.scores,
+        dataset.prices,
+        clusterIds,
+        regionIds,
+        filterCriteria
+      )
+    ) {
+      return null;
+    }
+
     const k = dataset.header?.kNeighbors ?? 5;
     const base = activeWineId * k;
-    const indices: number[] = new Array(k);
+    const indices: number[] = [];
     for (let m = 0; m < k; m++) {
-      indices[m] = dataset.neighbors[base + m];
+      const neighborId = dataset.neighbors[base + m];
+      if (
+        neighborId !== undefined &&
+        neighborId >= 0 &&
+        neighborId < (dataset.header?.recordCount ?? dataset.scores.length)
+      ) {
+        // Check if the neighbor wine satisfies the current active filter
+        if (
+          isInstanceVisible(
+            neighborId,
+            dataset.scores,
+            dataset.prices,
+            clusterIds,
+            regionIds,
+            filterCriteria
+          )
+        ) {
+          indices.push(neighborId);
+        }
+      }
     }
     return indices;
-  }, [activeWineId, dataset]);
+  }, [activeWineId, dataset, filterState]);
 
   return (
     <div
@@ -227,6 +376,7 @@ export const WineScene: React.FC<WineSceneProps> = ({
 
         {/* Camera OrbitControls with damping physics and drag guards */}
         <OrbitControls
+          ref={controlsRef}
           enableDamping={true}
           dampingFactor={0.06}
           rotateSpeed={0.75}
@@ -246,6 +396,14 @@ export const WineScene: React.FC<WineSceneProps> = ({
               isOrbitingRef.current = false;
             }, 120);
           }}
+        />
+
+        {/* Smooth camera focus on selected cluster */}
+        <ClusterCameraFocus
+          selectedClusterId={selectedClusterId}
+          clusterCount={clusterCount}
+          controlsRef={controlsRef}
+          initialCameraPosition={initialCameraPosition}
         />
 
         <Suspense fallback={<SceneLoadingIndicator />}>

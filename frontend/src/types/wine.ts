@@ -261,7 +261,7 @@ export interface FilterState {
  */
 export const DEFAULT_FILTER_STATE: FilterState = {
   scoreRange: [80, 100],
-  priceRange: [4, 500],
+  priceRange: [4, 3300],
   selectedClusterId: null,
   selectedRegionId: null,
   searchQuery: '',

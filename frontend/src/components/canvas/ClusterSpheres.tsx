@@ -1,7 +1,6 @@
 import React, { useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
-import { Html } from '@react-three/drei';
 import type { ClusterMeta } from '../../types/wine';
 import { computeClusterCenters, type ClusterCenter } from '../../math/conicalLayout';
 
@@ -107,11 +106,8 @@ export const FRESNEL_FRAGMENT_SHADER = /* glsl */ `
 interface SingleClusterSphereProps {
   center: ClusterCenter;
   colorHex: string;
-  radius: number;
-  meta?: ClusterMeta;
   isSelected: boolean;
   isHovered: boolean;
-  showLabels: boolean;
   sharedGeometry: THREE.SphereGeometry;
 }
 
@@ -121,11 +117,8 @@ interface SingleClusterSphereProps {
 const SingleClusterSphere: React.FC<SingleClusterSphereProps> = ({
   center,
   colorHex,
-  radius,
-  meta,
   isSelected,
   isHovered,
-  showLabels,
   sharedGeometry,
 }) => {
   const materialRef = useRef<THREE.ShaderMaterial>(null);
@@ -177,64 +170,6 @@ const SingleClusterSphere: React.FC<SingleClusterSphereProps> = ({
         />
       </mesh>
 
-      {/* Sommelier Cluster 3D HUD Badge (Billboard HTML) */}
-      {showLabels && (isHovered || isSelected) && (
-        <Html
-          position={[0, radius + 4.0, 0]}
-          center
-          distanceFactor={280}
-          zIndexRange={[100, 0]}
-        >
-          <div
-            style={{
-              backgroundColor: 'rgba(15, 10, 20, 0.88)',
-              backdropFilter: 'blur(8px)',
-              border: `1px solid ${isSelected ? '#e5c158' : colorHex}`,
-              boxShadow: `0 0 16px ${colorHex}55`,
-              borderRadius: '8px',
-              padding: '6px 12px',
-              color: '#ffffff',
-              fontFamily: 'Inter, system-ui, sans-serif',
-              fontSize: '11px',
-              pointerEvents: 'auto',
-              cursor: 'pointer',
-              whiteSpace: 'nowrap',
-              transform: 'scale(1)',
-              transition: 'all 0.15s ease-out',
-            }}
-          >
-            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <span
-                style={{
-                  width: '8px',
-                  height: '8px',
-                  borderRadius: '50%',
-                  backgroundColor: colorHex,
-                  display: 'inline-block',
-                }}
-              />
-              <strong style={{ fontSize: '12px', letterSpacing: '0.02em' }}>
-                Cluster #{center.id} {meta?.title ? `• ${meta.title}` : ''}
-              </strong>
-            </div>
-            {meta && (
-              <div
-                style={{
-                  marginTop: '3px',
-                  fontSize: '10px',
-                  color: '#d0c8d8',
-                  display: 'flex',
-                  gap: '8px',
-                }}
-              >
-                <span>Variety: <strong>{meta.grape_variety_dominant || 'Mixed'}</strong></span>
-                <span>Count: <strong>{meta.count?.toLocaleString() || 'N/A'}</strong></span>
-                <span>Avg: <strong>{meta.avg_points?.toFixed(1) || 'N/A'} pts</strong></span>
-              </div>
-            )}
-          </div>
-        </Html>
-      )}
     </group>
   );
 };
@@ -260,7 +195,6 @@ export const ClusterSpheres: React.FC<ClusterSpheresProps> = ({
   selectedCluster = null,
   visible = true,
   radius = 24.0,
-  showLabels = true,
 }) => {
   // Derive cluster centers C_c
   const clusterCenters = useMemo(() => {
@@ -279,7 +213,6 @@ export const ClusterSpheres: React.FC<ClusterSpheresProps> = ({
     <group name="ClusterBoundaryFresnelSpheres">
       {clusterCenters.map((center) => {
         const colorHex = SOMMELIER_CLUSTER_COLORS[center.id % SOMMELIER_CLUSTER_COLORS.length];
-        const meta = clustersMeta.find((m) => m.id === center.id);
         const isSelected = selectedCluster === center.id;
 
         return (
@@ -287,11 +220,8 @@ export const ClusterSpheres: React.FC<ClusterSpheresProps> = ({
             key={center.id}
             center={center}
             colorHex={colorHex}
-            radius={radius}
-            meta={meta}
             isSelected={isSelected}
             isHovered={false}
-            showLabels={showLabels}
             sharedGeometry={sharedGeometry}
           />
         );

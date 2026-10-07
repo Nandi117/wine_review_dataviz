@@ -188,7 +188,10 @@ export function raycastTwoPhase(
   } else {
     raycaster.params.Points.threshold = threshold;
   }
-  raycaster.firstHitOnly = true;
+  // CRITICAL: Must be false so BVH returns all candidate hits along the ray!
+  // Otherwise, the very first geometric hit may be an invisible/filtered-out wine,
+  // blocking raycast from ever testing the visible wine behind it!
+  raycaster.firstHitOnly = false;
 
   let closestHit: RaycastHitResult | null = null;
   let closestDistance = Infinity;
@@ -266,9 +269,17 @@ export function attachTwoPhaseRaycaster(
   getFilterCriteria: () => InstanceFilterCriteria,
   nodeRadius: number = 0.35
 ): void {
-  const hitThreshold = nodeRadius * 1.6;
-
   mesh.raycast = function (raycaster: THREE.Raycaster, intersects: THREE.Intersection[]): void {
+    const criteria = getFilterCriteria();
+    const isFiltered =
+      (criteria.selectedRegion !== null && criteria.selectedRegion !== undefined && criteria.selectedRegion >= 0) ||
+      (criteria.selectedCluster !== null && criteria.selectedCluster !== undefined && criteria.selectedCluster >= 0) ||
+      (criteria.scoreRange && (criteria.scoreRange[0] > 80 || criteria.scoreRange[1] < 100)) ||
+      (criteria.priceRange && (criteria.priceRange[0] > 4 || criteria.priceRange[1] < 3300));
+
+    // When filtered, points are sparser and farther apart; expand click radius for effortless selection
+    const activeHitThreshold = isFiltered ? Math.max(nodeRadius * 5.0, 2.5) : nodeRadius * 1.6;
+
     const hit = raycastTwoPhase(
       raycaster,
       spatialIndex,
@@ -276,8 +287,8 @@ export function attachTwoPhaseRaycaster(
       prices,
       clusterIds,
       regionIds,
-      getFilterCriteria(),
-      hitThreshold
+      criteria,
+      activeHitThreshold
     );
 
     if (hit !== null) {

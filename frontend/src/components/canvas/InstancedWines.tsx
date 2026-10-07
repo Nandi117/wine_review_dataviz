@@ -233,6 +233,7 @@ export const InstancedWines: React.FC<InstancedWinesProps> = ({
     uPriceRange: { value: new THREE.Vector2(0.0, 3300.0) },
     uFilterCluster: { value: -1.0 },
     uFilterRegion: { value: -1.0 },
+    uFilterActive: { value: 0.0 },
     uBaseScale: { value: 1.0 },
     uHoveredIndex: { value: -1.0 },
     uNeighborIndices: { value: [-1.0, -1.0, -1.0, -1.0, -1.0] },
@@ -287,6 +288,7 @@ export const InstancedWines: React.FC<InstancedWinesProps> = ({
         uniform vec2 uPriceRange;
         uniform float uFilterCluster;
         uniform float uFilterRegion;
+        uniform float uFilterActive;
         uniform float uBaseScale;
         uniform float uHoveredIndex;
         uniform float uNeighborIndices[5];
@@ -321,7 +323,9 @@ export const InstancedWines: React.FC<InstancedWinesProps> = ({
                          (uFilterCluster < -0.5 || abs(aCluster - uFilterCluster) < 0.5) &&
                          (uFilterRegion < -0.5 || abs(aRegion - uFilterRegion) < 0.5);
 
-        float scaleFactor = isVisible ? uBaseScale : 0.0;
+        // When a specific filter (like region) is active, boost scale to 2.2x so points pop visually
+        float baseScaleMultiplier = (uFilterActive > 0.5) ? 2.2 : 1.0;
+        float scaleFactor = isVisible ? (uBaseScale * baseScaleMultiplier) : 0.0;
 
         if (isVisible) {
           if (vIsHovered > 0.5) {
@@ -392,6 +396,14 @@ export const InstancedWines: React.FC<InstancedWinesProps> = ({
       filterState.selectedRegion !== null && filterState.selectedRegion !== undefined
         ? filterState.selectedRegion
         : -1.0;
+
+    const isFilterActive =
+      (filterState.selectedRegion !== null && filterState.selectedRegion !== undefined && filterState.selectedRegion >= 0) ||
+      (filterState.selectedCluster !== null && filterState.selectedCluster !== undefined && filterState.selectedCluster >= 0) ||
+      (filterState.scoreRange && (filterState.scoreRange[0] > 80 || filterState.scoreRange[1] < 100)) ||
+      (filterState.priceRange && (filterState.priceRange[0] > 4 || filterState.priceRange[1] < 3300));
+
+    u.uFilterActive.value = isFilterActive ? 1.0 : 0.0;
 
     u.uHoveredIndex.value = hoveredIndex !== null && hoveredIndex !== undefined ? hoveredIndex : -1.0;
 

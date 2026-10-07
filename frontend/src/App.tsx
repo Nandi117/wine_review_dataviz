@@ -1,10 +1,11 @@
-import React, { useState, useMemo, useCallback } from 'react';
+import React, { useState, useMemo, useCallback, useEffect } from 'react';
 import { useWineData } from './hooks/useWineData';
 import { WineScene } from './components/canvas/WineScene';
 import { ControlHUD } from './components/overlay/ControlHUD';
 import { WineDetailsDrawer } from './components/overlay/WineDetailsDrawer';
 import { WineHoverTooltip } from './components/overlay/WineHoverTooltip';
 import { DEFAULT_FILTER_STATE, type FilterState, type WineDetail } from './types/wine';
+import { isInstanceVisible } from './math/conicalLayout';
 import { Wine, Sparkles, AlertCircle, RefreshCw } from 'lucide-react';
 
 export const App: React.FC = () => {
@@ -24,6 +25,9 @@ export const App: React.FC = () => {
   // Filter mutation handlers
   const handleFilterChange = useCallback((updates: Partial<FilterState>) => {
     setFilterState((prev) => ({ ...prev, ...updates }));
+    if (updates.selectedClusterId !== undefined && updates.selectedClusterId !== null) {
+      setAutoRotate(false);
+    }
   }, []);
 
   const handleResetFilters = useCallback(() => {
@@ -68,11 +72,38 @@ export const App: React.FC = () => {
     return count;
   }, [dataset, filterState]);
 
-  // Selected wine metadata record
+  // Check if selected wine passes active filters
+  const isSelectedWineInFilter = useMemo(() => {
+    if (selectedWineId === null || !dataset) return false;
+    const clusterIds = dataset.clusterIds ?? dataset.clusters;
+    const regionIds = dataset.regionIds ?? dataset.regions;
+    return isInstanceVisible(
+      selectedWineId,
+      dataset.scores,
+      dataset.prices,
+      clusterIds,
+      regionIds,
+      {
+        scoreRange: filterState.scoreRange,
+        priceRange: filterState.priceRange,
+        selectedCluster: filterState.selectedClusterId,
+        selectedRegion: filterState.selectedRegionId,
+      }
+    );
+  }, [selectedWineId, dataset, filterState]);
+
+  // If the currently selected wine is no longer in the active filter, automatically remove it
+  useEffect(() => {
+    if (selectedWineId !== null && !isSelectedWineInFilter) {
+      setSelectedWineId(null);
+    }
+  }, [selectedWineId, isSelectedWineInFilter]);
+
+  // Selected wine metadata record (only populated if wine passes active filter)
   const selectedWine = useMemo(() => {
-    if (selectedWineId === null || !dataset?.meta?.wines) return null;
+    if (selectedWineId === null || !isSelectedWineInFilter || !dataset?.meta?.wines) return null;
     return dataset.meta.wines[selectedWineId] ?? null;
-  }, [selectedWineId, dataset]);
+  }, [selectedWineId, isSelectedWineInFilter, dataset]);
 
   // Selected wine macro cluster metadata
   const selectedCluster = useMemo(() => {
@@ -88,24 +119,60 @@ export const App: React.FC = () => {
 
   // Precomputed top 5 sensory twin neighbors for the selected wine (Feature 19)
   const sensoryTwins = useMemo(() => {
-    if (selectedWineId === null || !dataset?.neighbors || !dataset?.meta?.wines) return [];
+    if (selectedWineId === null || !isSelectedWineInFilter || !dataset?.neighbors || !dataset?.meta?.wines) return [];
+    const clusterIds = dataset.clusterIds ?? dataset.clusters;
+    const regionIds = dataset.regionIds ?? dataset.regions;
+    const filterCriteria = {
+      scoreRange: filterState.scoreRange,
+      priceRange: filterState.priceRange,
+      selectedCluster: filterState.selectedClusterId,
+      selectedRegion: filterState.selectedRegionId,
+    };
+
     const k = dataset.header?.kNeighbors ?? 5;
     const base = selectedWineId * k;
     const twins: WineDetail[] = [];
     for (let i = 0; i < k; i++) {
       const twinIdx = dataset.neighbors[base + i];
       if (twinIdx !== undefined && twinIdx < dataset.meta.wines.length) {
-        twins.push(dataset.meta.wines[twinIdx]);
+        // Only include twins that match all active filters!
+        const inFilter = isInstanceVisible(
+          twinIdx,
+          dataset.scores,
+          dataset.prices,
+          clusterIds,
+          regionIds,
+          filterCriteria
+        );
+        if (inFilter) {
+          twins.push(dataset.meta.wines[twinIdx]);
+        }
       }
     }
     return twins;
-  }, [selectedWineId, dataset]);
+  }, [selectedWineId, isSelectedWineInFilter, dataset, filterState]);
 
   // Hovered wine preview metadata for lightweight hover tooltip
   const hoveredWine = useMemo(() => {
     if (hoveredWineId === null || selectedWineId !== null || !dataset?.meta?.wines) return null;
+    const clusterIds = dataset.clusterIds ?? dataset.clusters;
+    const regionIds = dataset.regionIds ?? dataset.regions;
+    const inFilter = isInstanceVisible(
+      hoveredWineId,
+      dataset.scores,
+      dataset.prices,
+      clusterIds,
+      regionIds,
+      {
+        scoreRange: filterState.scoreRange,
+        priceRange: filterState.priceRange,
+        selectedCluster: filterState.selectedClusterId,
+        selectedRegion: filterState.selectedRegionId,
+      }
+    );
+    if (!inFilter) return null;
     return dataset.meta.wines[hoveredWineId] ?? null;
-  }, [hoveredWineId, selectedWineId, dataset]);
+  }, [hoveredWineId, selectedWineId, dataset, filterState]);
 
   const hoveredCluster = useMemo(() => {
     if (!hoveredWine || !dataset?.meta?.clusters) return null;
@@ -209,7 +276,7 @@ export const App: React.FC = () => {
 
       {/* Slide-out Sensory Twin & Budget Dupe Drawer (Feature 19) */}
       <WineDetailsDrawer
-        isOpen={selectedWineId !== null}
+        isOpen={selectedWineId !== null && isSelectedWineInFilter && selectedWine !== null}
         onClose={() => setSelectedWineId(null)}
         wine={selectedWine}
         cluster={selectedCluster}
