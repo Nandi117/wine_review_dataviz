@@ -37,6 +37,8 @@ export interface WineSceneProps {
   enableSplines?: boolean;
   /** Toggle for automatic turntable rotation */
   autoRotate?: boolean;
+  /** Stem body color (hex) */
+  stemColor?: string;
   /** Optional toggle for performance stats HUD */
   showStats?: boolean;
   /** Optional custom initial camera position [x, y, z] */
@@ -158,6 +160,7 @@ export const WineScene: React.FC<WineSceneProps> = ({
   enableSpheres = true,
   enableSplines = true,
   autoRotate = true,
+  stemColor,
   showStats = false,
   initialCameraPosition = [238.4, -123.3, -193.8],
   children,
@@ -246,7 +249,7 @@ export const WineScene: React.FC<WineSceneProps> = ({
         />
 
         <Suspense fallback={<SceneLoadingIndicator />}>
-          <GrapeStem clusterCount={clusterCount} />
+          <GrapeStem clusterCount={clusterCount} color={stemColor} />
 
           {/* Feature 10 & 18: 130k Instanced Mesh with GPU Uniform Filtering */}
           {dataset && (

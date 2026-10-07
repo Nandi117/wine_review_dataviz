@@ -36,7 +36,7 @@ export const SOMMELIER_CLUSTER_COLORS: string[] = [
  * High-performance Fresnel Edge-Glow Vertex Shader.
  * Transforms normals and view vector to camera/view space.
  */
-const FRESNEL_VERTEX_SHADER = /* glsl */ `
+export const FRESNEL_VERTEX_SHADER = /* glsl */ `
   varying vec3 vNormal;
   varying vec3 vViewPosition;
 
@@ -56,7 +56,7 @@ const FRESNEL_VERTEX_SHADER = /* glsl */ `
  * - Silhouette grazing rim produces vibrant, luminous sommelier edge glow.
  * - Interactive pulse when selected or hovered.
  */
-const FRESNEL_FRAGMENT_SHADER = /* glsl */ `
+export const FRESNEL_FRAGMENT_SHADER = /* glsl */ `
   uniform vec3 uColor;
   uniform float uBaseAlpha;
   uniform float uFresnelAlpha;
