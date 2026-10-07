@@ -1,0 +1,91 @@
+{
+  "step1_server_http_status": {
+    "statusCode": 200,
+    "bodyLength": 615,
+    "status": "PASS"
+  },
+  "step2_canvas_dom_mount": {
+    "mounted": true,
+    "dimensions": {
+      "width": 300,
+      "height": 150
+    },
+    "rect": {
+      "width": 300,
+      "height": 150
+    },
+    "status": "PASS"
+  },
+  "step3_webgl_context_integrity": {
+    "contextType": "webgl2",
+    "glVersion": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+    "shadingLanguageVersion": "WebGL GLSL ES 3.00 (OpenGL ES GLSL ES 3.0 Chromium)",
+    "renderer": "ANGLE (Microsoft, Microsoft Basic Render Driver (0x0000008C) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "isContextLost": false,
+    "glError": 0,
+    "status": "PASS"
+  },
+  "step4_dataset_binary_load": {
+    "totalInstances": 129971,
+    "matchingInstances": "129,880",
+    "counterText": "129,880 / 129,971 Wines",
+    "status": "PASS"
+  },
+  "step5_hud_overlay_accessibility": {
+    "title": "Sommelier 3D",
+    "clusterPillsCount": 10,
+    "slidersCount": 4,
+    "sliders": [
+      {
+        "min": "80",
+        "max": "100",
+        "value": "80",
+        "step": "1",
+        "parentSection": "Review Score"
+      },
+      {
+        "min": "80",
+        "max": "100",
+        "value": "100",
+        "step": "1",
+        "parentSection": "Review Score"
+      },
+      {
+        "min": "0",
+        "max": "1",
+        "value": "0",
+        "step": "0.002",
+        "parentSection": "Bottle Price"
+      },
+      {
+        "min": "0",
+        "max": "1",
+        "value": "0.508",
+        "step": "0.002",
+        "parentSection": "Bottle Price"
+      }
+    ],
+    "regionSelectorPresent": true,
+    "modeButtons": [
+      "Bloom 92+",
+      "Spheres",
+      "3D Splines"
+    ],
+    "status": "PASS"
+  },
+  "step6_interactive_controls": {
+    "clusterSelection": true,
+    "filteredCount": "61,370",
+    "resetRestoredTotal": false,
+    "status": "PASS"
+  },
+  "step7_console_and_runtime_integrity": {
+    "totalConsoleLogs": 4,
+    "warningsCount": 1,
+    "errorsCount": 0,
+    "exceptionsCount": 0,
+    "status": "PASS"
+  },
+  "screenshot_path": "c:\\wine_review_dataviz\\frontend\\scripts\\screenshot_live_rendered.png",
+  "verdict": "APPROVE"
+}

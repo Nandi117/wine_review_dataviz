@@ -107,7 +107,7 @@ c:\wine_review_dataviz\
 | M2 | Embedding, UMAP, Neighbors & Binary Export | Features 5-9: Dense embeddings, 3D UMAP unit spheres, top-5 neighbors, 4-byte aligned `.bin` + metadata JSON | M1 | DONE |
 | M3 | WebGL R3F Core Engine & Conical InstancedMesh | Features 10-14: Worker `.bin` loader, single InstancedMesh (130k nodes), conical layout, Fresnel spheres, bloom | M2 | DONE |
 | M4 | Raycasting, 3D Bezier Splines & UI Overlay | Features 15-19: `three-mesh-bvh` raycast, outward Bezier splines, GPU shader filtering, shadcn/ui controls & drawer | M3 | DONE |
-| M5 | E2E Integration, Verification & Hardening | Features 20-21: 100% pass of E2E test suite (Tiers 1-4) + adversarial coverage hardening (Tier 5) | M1-M4, TEST_READY | IN_PROGRESS |
+| M5 | E2E Integration, Verification & Hardening | Features 20-21: 100% pass of E2E test suite (Tiers 1-4) + adversarial coverage hardening (Tier 5) | M1-M4, TEST_READY | DONE |
 
 ## Interface Contracts
 

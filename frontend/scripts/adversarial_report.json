@@ -1,0 +1,16 @@
+{
+  "wineDrawerTest": null,
+  "regionDropdownTest": {
+    "success": true,
+    "inputFound": true,
+    "inputValue": "Napa",
+    "matchingCount": 0,
+    "sampleMatches": []
+  },
+  "filterStressTest": {
+    "countAfter90": "48,957",
+    "countAfter90AndValue": "11,844"
+  },
+  "visualModeStressTest": null,
+  "webglStateAfterStress": null
+}
