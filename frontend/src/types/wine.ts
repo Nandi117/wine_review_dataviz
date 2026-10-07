@@ -250,6 +250,8 @@ export interface FilterState {
   selectedClusterId: number | null;
   /** Filter by single region ID (null indicates all regions) */
   selectedRegionId: number | null;
+  /** Filter by producing country (null indicates all countries) */
+  selectedCountry: string | null;
   /** Substring search query against title, winery, and variety */
   searchQuery: string;
   /** Toggle selective bloom glow on top-tier wines (points >= 92) */
@@ -264,6 +266,7 @@ export const DEFAULT_FILTER_STATE: FilterState = {
   priceRange: [4, 3300],
   selectedClusterId: null,
   selectedRegionId: null,
+  selectedCountry: null,
   searchQuery: '',
   highScoreOnly: false,
 };

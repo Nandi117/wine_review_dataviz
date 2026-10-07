@@ -17,7 +17,9 @@ import { cn } from '../../lib/utils';
 export interface RegionSelectorProps {
   regions: readonly RegionMeta[];
   selectedRegionId: number | null;
-  onSelectRegion: (regionId: number | null) => void;
+  selectedCountry: string | null;
+  onSelectRegion: (regionId: number | null, country?: string | null) => void;
+  onSelectCountry: (country: string | null) => void;
   className?: string;
 }
 
@@ -43,12 +45,16 @@ export function formatRegionLabel(r: RegionMeta): string {
 export const RegionSelector: React.FC<RegionSelectorProps> = ({
   regions,
   selectedRegionId,
+  selectedCountry,
   onSelectRegion,
+  onSelectCountry,
   className,
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedCountry, setSelectedCountry] = useState<string>('All');
   const [isOpen, setIsOpen] = useState(false);
+
+  // Active country string (normalized)
+  const activeCountry = selectedCountry && selectedCountry !== 'All' ? selectedCountry : null;
 
   // Active region metadata
   const selectedRegion = useMemo(() => {
@@ -59,13 +65,13 @@ export const RegionSelector: React.FC<RegionSelectorProps> = ({
   // Filtered list capped at 50 for smooth UI rendering
   const filteredRegions = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    const hasCountryFilter = selectedCountry !== 'All';
+    const hasCountryFilter = activeCountry !== null;
 
     const results: RegionMeta[] = [];
     for (let i = 0; i < regions.length; i++) {
       const r = regions[i];
 
-      if (hasCountryFilter && r.country !== selectedCountry) {
+      if (hasCountryFilter && r.country !== activeCountry) {
         continue;
       }
 
@@ -83,15 +89,40 @@ export const RegionSelector: React.FC<RegionSelectorProps> = ({
     }
 
     return results;
-  }, [regions, searchQuery, selectedCountry]);
+  }, [regions, searchQuery, activeCountry]);
 
-  const handleSelect = useCallback(
-    (id: number | null) => {
-      onSelectRegion(id);
+  const handleSelectRegion = useCallback(
+    (r: RegionMeta) => {
+      onSelectRegion(r.id, r.country);
       setIsOpen(false);
     },
     [onSelectRegion]
   );
+
+  const handleCountryClick = useCallback(
+    (country: string) => {
+      if (country === 'All') {
+        onSelectCountry(null);
+        onSelectRegion(null, null);
+      } else {
+        // Toggle off if already selected with all subregions
+        if (activeCountry === country && selectedRegionId === null) {
+          onSelectCountry(null);
+          onSelectRegion(null, null);
+        } else {
+          // Select country and include all its subregions!
+          onSelectCountry(country);
+          onSelectRegion(null, country);
+        }
+      }
+    },
+    [activeCountry, selectedRegionId, onSelectCountry, onSelectRegion]
+  );
+
+  const handleClear = useCallback(() => {
+    onSelectRegion(null, null);
+    onSelectCountry(null);
+  }, [onSelectRegion, onSelectCountry]);
 
   return (
     <div
@@ -105,10 +136,10 @@ export const RegionSelector: React.FC<RegionSelectorProps> = ({
           <MapPin className="h-4 w-4" />
           <span>Appellation / Region</span>
         </div>
-        {selectedRegion && (
+        {(selectedRegion || activeCountry) && (
           <button
             type="button"
-            onClick={() => handleSelect(null)}
+            onClick={handleClear}
             className="flex items-center gap-1 text-[10px] text-red-300 hover:text-red-200 transition"
           >
             <X className="h-3 w-3" />
@@ -117,7 +148,7 @@ export const RegionSelector: React.FC<RegionSelectorProps> = ({
         )}
       </div>
 
-      {/* Selected Region Badge or Trigger Button */}
+      {/* Selected Region or Selected Country Badge */}
       {selectedRegion ? (
         <div className="flex items-center justify-between rounded-lg border border-[#e5c158]/30 bg-[#1e1329] px-3 py-2 text-xs shadow-inner">
           <div className="truncate mr-2">
@@ -128,6 +159,24 @@ export const RegionSelector: React.FC<RegionSelectorProps> = ({
             </span>
             <span className="text-[11px] text-[#c0b4c8] block">
               {selectedRegion.province}, {selectedRegion.country}
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setIsOpen(!isOpen)}
+            className="rounded bg-[#2e1d3e] px-2 py-1 text-[10px] text-[#e5c158] hover:bg-[#3d2752]"
+          >
+            Change
+          </button>
+        </div>
+      ) : activeCountry ? (
+        <div className="flex items-center justify-between rounded-lg border border-[#e5c158]/30 bg-[#1e1329] px-3 py-2 text-xs shadow-inner">
+          <div className="truncate mr-2">
+            <span className="font-semibold text-[#fdf0d5]">
+              {activeCountry}
+            </span>
+            <span className="text-[11px] text-[#c0b4c8] block">
+              All Appellations & Subregions ({activeCountry})
             </span>
           </div>
           <button
@@ -180,16 +229,19 @@ export const RegionSelector: React.FC<RegionSelectorProps> = ({
           {/* Country Quick Filter Pills */}
           <div className="flex flex-wrap gap-1">
             {TOP_COUNTRIES.map((country) => {
-              const isSelected = selectedCountry === country;
+              const isSelected =
+                (country === 'All' && !activeCountry) ||
+                (activeCountry === country);
+
               return (
                 <button
                   key={country}
                   type="button"
-                  onClick={() => setSelectedCountry(country)}
+                  onClick={() => handleCountryClick(country)}
                   className={cn(
                     'rounded px-1.5 py-0.5 text-[10px] transition',
                     isSelected
-                      ? 'bg-[#e5c158] text-[#160f1d] font-semibold'
+                      ? 'bg-[#e5c158] text-[#160f1d] font-semibold shadow-sm'
                       : 'bg-[#1e1329] text-[#c0b4c8] hover:bg-[#2b1b3b]'
                   )}
                 >
@@ -212,7 +264,7 @@ export const RegionSelector: React.FC<RegionSelectorProps> = ({
                   <button
                     key={r.id}
                     type="button"
-                    onClick={() => handleSelect(r.id)}
+                    onClick={() => handleSelectRegion(r)}
                     className={cn(
                       'flex w-full items-center justify-between rounded-md px-2 py-1.5 text-left text-xs transition',
                       isSelected

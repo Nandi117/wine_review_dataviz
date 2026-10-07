@@ -66,7 +66,8 @@ export const ControlHUD: React.FC<ControlHUDProps> = ({
     filterState.priceRange[0] !== 4 ||
     filterState.priceRange[1] < 3300 ||
     filterState.selectedClusterId !== null ||
-    filterState.selectedRegionId !== null;
+    filterState.selectedRegionId !== null ||
+    filterState.selectedCountry !== null;
 
   return (
     <div
@@ -195,7 +196,16 @@ export const ControlHUD: React.FC<ControlHUDProps> = ({
           <RegionSelector
             regions={dataset.meta.regions ?? []}
             selectedRegionId={filterState.selectedRegionId}
-            onSelectRegion={(regId) => onFilterChange({ selectedRegionId: regId })}
+            selectedCountry={filterState.selectedCountry}
+            onSelectRegion={(regId, country) =>
+              onFilterChange({
+                selectedRegionId: regId,
+                selectedCountry: country !== undefined ? country : filterState.selectedCountry,
+              })
+            }
+            onSelectCountry={(country) =>
+              onFilterChange({ selectedCountry: country, selectedRegionId: null })
+            }
           />
 
           <div className="border-t border-white/5" />

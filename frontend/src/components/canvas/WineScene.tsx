@@ -283,6 +283,18 @@ export const WineScene: React.FC<WineSceneProps> = ({
   // Active wine record index (hovered takes precedence, then selected)
   const activeWineId = hoveredWineId ?? selectedWineId;
 
+  // Region country lookup array for instant O(1) indexed check
+  const regionCountryMap = useMemo(() => {
+    if (!dataset?.meta?.regions) return [];
+    const count = dataset.meta.regions.length;
+    const map: string[] = new Array(count);
+    for (let i = 0; i < count; i++) {
+      const r = dataset.meta.regions[i];
+      map[r.id] = r.country;
+    }
+    return map;
+  }, [dataset]);
+
   // Extract top-5 sensory twin neighbor indices from binary buffer
   // Only connect to twins that pass current filters!
   const activeNeighborIndices = useMemo(() => {
@@ -295,6 +307,8 @@ export const WineScene: React.FC<WineSceneProps> = ({
       priceRange: filterState.priceRange,
       selectedCluster: filterState.selectedClusterId,
       selectedRegion: filterState.selectedRegionId,
+      selectedCountry: filterState.selectedCountry,
+      regionCountryMap,
     };
 
     // If active wine itself is outside the active filter, do not draw splines
@@ -422,11 +436,13 @@ export const WineScene: React.FC<WineSceneProps> = ({
                 regionIds: dataset.regionIds ?? dataset.regions,
                 neighbors: dataset.neighbors,
               }}
+              regionsMeta={dataset.meta?.regions}
               filterState={{
                 scoreRange: filterState.scoreRange,
                 priceRange: filterState.priceRange,
                 selectedCluster: selectedClusterId ?? filterState.selectedClusterId,
                 selectedRegion: filterState.selectedRegionId,
+                selectedCountry: filterState.selectedCountry,
               }}
               hoveredIndex={activeWineId}
               neighborIndices={activeNeighborIndices}

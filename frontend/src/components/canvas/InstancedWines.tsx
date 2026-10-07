@@ -21,6 +21,7 @@ import {
   isInstanceVisible,
 } from '../../math/conicalLayout';
 import type { InstanceFilterCriteria } from '../../math/conicalLayout';
+import type { RegionMeta } from '../../types/wine';
 import {
   buildClusterSpatialIndex,
   attachTwoPhaseRaycaster,
@@ -61,6 +62,8 @@ export interface WineDatasetInput {
 export interface InstancedWinesProps {
   /** Unpacked binary dataset containing typed arrays */
   readonly dataset: WineDatasetInput;
+  /** Companion regions metadata for country mapping */
+  readonly regionsMeta?: readonly RegionMeta[];
   /** Active UI filter state */
   readonly filterState?: InstanceFilterCriteria;
   /** Currently hovered wine record index, or null */
@@ -131,6 +134,7 @@ function getPriceColor(price: number, tempColor: THREE.Color): void {
 
 export const InstancedWines: React.FC<InstancedWinesProps> = ({
   dataset,
+  regionsMeta,
   filterState = {},
   hoveredIndex = null,
   neighborIndices = null,
@@ -162,6 +166,26 @@ export const InstancedWines: React.FC<InstancedWinesProps> = ({
 
   const recordCount = dataset.recordCount ?? dataset.scores.length;
   const clusterCount = dataset.clusterCount ?? 10;
+
+  // Build lookup mapping regionId -> country and country -> numeric ID for GPU shader
+  const { countryToId, regionCountryMap } = useMemo(() => {
+    const regCount = regionsMeta ? regionsMeta.length : 1614;
+    const rCountryMap: string[] = new Array(regCount);
+    const cToId = new Map<string, number>();
+    let nextCountryId = 0;
+
+    if (regionsMeta) {
+      for (let i = 0; i < regionsMeta.length; i++) {
+        const r = regionsMeta[i];
+        rCountryMap[r.id] = r.country;
+        if (!cToId.has(r.country)) {
+          cToId.set(r.country, nextCountryId++);
+        }
+      }
+    }
+
+    return { countryToId: cToId, regionCountryMap: rCountryMap };
+  }, [regionsMeta]);
 
   // 1. Compute cluster centers and world positions via Generalized Fibonacci Conical Spiral
   const { worldPositions, instanceMatrices } = useMemo(() => {
@@ -216,22 +240,29 @@ export const InstancedWines: React.FC<InstancedWinesProps> = ({
   }, [recordCount, clusterIds, dataset.scores, dataset.prices, colorMode]);
 
   // 3. Convert integer ID arrays into Float32Array attributes for driver-safe WebGL consumption
-  const { clusterFloats, regionFloats, idFloats } = useMemo(() => {
+  const { clusterFloats, regionFloats, countryFloats, idFloats } = useMemo(() => {
     const count = recordCount;
     const clusterArr = new Float32Array(clusterIds);
     const regionArr = new Float32Array(regionIds);
+    const countryArr = new Float32Array(count);
     const idArr = new Float32Array(count);
     for (let i = 0; i < count; i++) {
       idArr[i] = i;
+      const rId = regionIds[i];
+      const countryStr = regionCountryMap[rId];
+      countryArr[i] = countryStr !== undefined && countryToId.has(countryStr)
+        ? (countryToId.get(countryStr) ?? -1.0)
+        : -1.0;
     }
-    return { clusterFloats: clusterArr, regionFloats: regionArr, idFloats: idArr };
-  }, [recordCount, clusterIds, regionIds]);
+    return { clusterFloats: clusterArr, regionFloats: regionArr, countryFloats: countryArr, idFloats: idArr };
+  }, [recordCount, clusterIds, regionIds, regionCountryMap, countryToId]);
 
   // 4. Uniforms container: stable reference for 0ms CPU latency uniform manipulation
   const uniformsRef = useRef({
     uScoreRange: { value: new THREE.Vector2(80.0, 100.0) },
     uPriceRange: { value: new THREE.Vector2(0.0, 3300.0) },
     uFilterCluster: { value: -1.0 },
+    uFilterCountry: { value: -1.0 },
     uFilterRegion: { value: -1.0 },
     uFilterActive: { value: 0.0 },
     uBaseScale: { value: 1.0 },
@@ -247,6 +278,7 @@ export const InstancedWines: React.FC<InstancedWinesProps> = ({
     geom.setAttribute('aScore', new THREE.InstancedBufferAttribute(dataset.scores, 1));
     geom.setAttribute('aPrice', new THREE.InstancedBufferAttribute(dataset.prices, 1));
     geom.setAttribute('aCluster', new THREE.InstancedBufferAttribute(clusterFloats, 1));
+    geom.setAttribute('aCountry', new THREE.InstancedBufferAttribute(countryFloats, 1));
     geom.setAttribute('aRegion', new THREE.InstancedBufferAttribute(regionFloats, 1));
     geom.setAttribute('aInstanceId', new THREE.InstancedBufferAttribute(idFloats, 1));
 
@@ -254,7 +286,7 @@ export const InstancedWines: React.FC<InstancedWinesProps> = ({
     geom.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0, 0), 160.0);
 
     return geom;
-  }, [nodeRadius, detail, dataset.scores, dataset.prices, clusterFloats, regionFloats, idFloats]);
+  }, [nodeRadius, detail, dataset.scores, dataset.prices, clusterFloats, countryFloats, regionFloats, idFloats]);
 
   // 6. Custom PBR Material with onBeforeCompile shader hook
   const material = useMemo(() => {
@@ -271,6 +303,7 @@ export const InstancedWines: React.FC<InstancedWinesProps> = ({
       shader.uniforms.uScoreRange = uniformsRef.current.uScoreRange;
       shader.uniforms.uPriceRange = uniformsRef.current.uPriceRange;
       shader.uniforms.uFilterCluster = uniformsRef.current.uFilterCluster;
+      shader.uniforms.uFilterCountry = uniformsRef.current.uFilterCountry;
       shader.uniforms.uFilterRegion = uniformsRef.current.uFilterRegion;
       shader.uniforms.uBaseScale = uniformsRef.current.uBaseScale;
       shader.uniforms.uHoveredIndex = uniformsRef.current.uHoveredIndex;
@@ -281,12 +314,14 @@ export const InstancedWines: React.FC<InstancedWinesProps> = ({
         attribute float aScore;
         attribute float aPrice;
         attribute float aCluster;
+        attribute float aCountry;
         attribute float aRegion;
         attribute float aInstanceId;
 
         uniform vec2 uScoreRange;
         uniform vec2 uPriceRange;
         uniform float uFilterCluster;
+        uniform float uFilterCountry;
         uniform float uFilterRegion;
         uniform float uFilterActive;
         uniform float uBaseScale;
@@ -321,6 +356,7 @@ export const InstancedWines: React.FC<InstancedWinesProps> = ({
         bool isVisible = (aScore >= uScoreRange.x && aScore <= uScoreRange.y) &&
                          (aPrice >= uPriceRange.x && aPrice <= uPriceRange.y) &&
                          (uFilterCluster < -0.5 || abs(aCluster - uFilterCluster) < 0.5) &&
+                         (uFilterCountry < -0.5 || abs(aCountry - uFilterCountry) < 0.5) &&
                          (uFilterRegion < -0.5 || abs(aRegion - uFilterRegion) < 0.5);
 
         // When a specific filter (like region) is active, boost scale to 2.2x so points pop visually
@@ -392,6 +428,12 @@ export const InstancedWines: React.FC<InstancedWinesProps> = ({
         ? filterState.selectedCluster
         : -1.0;
 
+    const targetCountryId =
+      filterState.selectedCountry && countryToId.has(filterState.selectedCountry)
+        ? (countryToId.get(filterState.selectedCountry) ?? -1.0)
+        : -1.0;
+    u.uFilterCountry.value = targetCountryId;
+
     u.uFilterRegion.value =
       filterState.selectedRegion !== null && filterState.selectedRegion !== undefined
         ? filterState.selectedRegion
@@ -399,6 +441,7 @@ export const InstancedWines: React.FC<InstancedWinesProps> = ({
 
     const isFilterActive =
       (filterState.selectedRegion !== null && filterState.selectedRegion !== undefined && filterState.selectedRegion >= 0) ||
+      (filterState.selectedCountry !== null && filterState.selectedCountry !== undefined && filterState.selectedCountry !== 'All') ||
       (filterState.selectedCluster !== null && filterState.selectedCluster !== undefined && filterState.selectedCluster >= 0) ||
       (filterState.scoreRange && (filterState.scoreRange[0] > 80 || filterState.scoreRange[1] < 100)) ||
       (filterState.priceRange && (filterState.priceRange[0] > 4 || filterState.priceRange[1] < 3300));
@@ -416,7 +459,7 @@ export const InstancedWines: React.FC<InstancedWinesProps> = ({
     } else {
       u.uNeighborIndices.value = [-1.0, -1.0, -1.0, -1.0, -1.0];
     }
-  }, [filterState, hoveredIndex, neighborIndices]);
+  }, [filterState, countryToId, hoveredIndex, neighborIndices]);
 
   // 8. Attach instance matrices and colors to the mesh on mount
   useEffect(() => {
@@ -454,6 +497,8 @@ export const InstancedWines: React.FC<InstancedWinesProps> = ({
         priceRange: filterState.priceRange,
         selectedCluster: filterState.selectedCluster,
         selectedRegion: filterState.selectedRegion,
+        selectedCountry: filterState.selectedCountry,
+        regionCountryMap,
       }),
       nodeRadius
     );
@@ -467,6 +512,8 @@ export const InstancedWines: React.FC<InstancedWinesProps> = ({
     filterState.priceRange,
     filterState.selectedCluster,
     filterState.selectedRegion,
+    filterState.selectedCountry,
+    regionCountryMap,
     nodeRadius,
   ]);
 
@@ -488,7 +535,7 @@ export const InstancedWines: React.FC<InstancedWinesProps> = ({
         dataset.prices,
         clusterIds,
         regionIds,
-        filterState
+        { ...filterState, regionCountryMap }
       );
 
       if (visible) {
@@ -497,7 +544,7 @@ export const InstancedWines: React.FC<InstancedWinesProps> = ({
         if (onHover) onHover(null);
       }
     },
-    [dataset.scores, dataset.prices, clusterIds, regionIds, filterState, onHover, isOrbitingRef]
+    [dataset.scores, dataset.prices, clusterIds, regionIds, filterState, regionCountryMap, onHover, isOrbitingRef]
   );
 
   const handlePointerOut = useCallback(() => {
@@ -517,14 +564,14 @@ export const InstancedWines: React.FC<InstancedWinesProps> = ({
         dataset.prices,
         clusterIds,
         regionIds,
-        filterState
+        { ...filterState, regionCountryMap }
       );
 
       if (visible && onClick) {
         onClick(id);
       }
     },
-    [dataset.scores, dataset.prices, clusterIds, regionIds, filterState, onClick, isOrbitingRef]
+    [dataset.scores, dataset.prices, clusterIds, regionIds, filterState, regionCountryMap, onClick, isOrbitingRef]
   );
 
   // 10. Clean up WebGL resources on unmount

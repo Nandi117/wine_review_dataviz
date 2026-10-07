@@ -71,6 +71,8 @@ export interface InstanceFilterCriteria {
   priceRange?: readonly [number, number];
   selectedCluster?: number | null;
   selectedRegion?: number | null;
+  selectedCountry?: string | null;
+  regionCountryMap?: readonly string[];
 }
 
 const DEG_TO_RAD = Math.PI / 180.0;
@@ -318,6 +320,13 @@ export function isInstanceVisible(
 
   if (criteria.selectedRegion !== null && criteria.selectedRegion !== undefined && criteria.selectedRegion >= 0) {
     if (regionIds[instanceIndex] !== criteria.selectedRegion) {
+      return false;
+    }
+  }
+
+  if (criteria.selectedCountry && criteria.selectedCountry !== 'All' && criteria.regionCountryMap) {
+    const regId = regionIds[instanceIndex];
+    if (criteria.regionCountryMap[regId] !== criteria.selectedCountry) {
       return false;
     }
   }

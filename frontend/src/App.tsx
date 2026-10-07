@@ -34,6 +34,18 @@ export const App: React.FC = () => {
     setFilterState(DEFAULT_FILTER_STATE);
   }, []);
 
+  // Region country lookup array for instant O(1) indexed check
+  const regionCountryMap = useMemo(() => {
+    if (!dataset?.meta?.regions) return [];
+    const count = dataset.meta.regions.length;
+    const map: string[] = new Array(count);
+    for (let i = 0; i < count; i++) {
+      const r = dataset.meta.regions[i];
+      map[r.id] = r.country;
+    }
+    return map;
+  }, [dataset]);
+
   // Compute active matching wine count across 130,000 instances (<0.5ms typed array traversal)
   const matchingCount = useMemo(() => {
     if (!dataset) return 0;
@@ -42,6 +54,7 @@ export const App: React.FC = () => {
     const [minPrice, maxPrice] = filterState.priceRange;
     const cluster = filterState.selectedClusterId;
     const region = filterState.selectedRegionId;
+    const country = filterState.selectedCountry;
 
     if (
       minScore <= 80 &&
@@ -49,7 +62,8 @@ export const App: React.FC = () => {
       minPrice <= 4 &&
       maxPrice >= 3300 &&
       cluster === null &&
-      region === null
+      region === null &&
+      country === null
     ) {
       return n;
     }
@@ -66,11 +80,13 @@ export const App: React.FC = () => {
       const p = prices[i];
       if (p < minPrice || p > maxPrice) continue;
       if (cluster !== null && clusterIds[i] !== cluster) continue;
-      if (region !== null && regionIds[i] !== region) continue;
+      const rId = regionIds[i];
+      if (region !== null && rId !== region) continue;
+      if (country !== null && country !== 'All' && regionCountryMap[rId] !== country) continue;
       count++;
     }
     return count;
-  }, [dataset, filterState]);
+  }, [dataset, filterState, regionCountryMap]);
 
   // Check if selected wine passes active filters
   const isSelectedWineInFilter = useMemo(() => {
@@ -88,9 +104,11 @@ export const App: React.FC = () => {
         priceRange: filterState.priceRange,
         selectedCluster: filterState.selectedClusterId,
         selectedRegion: filterState.selectedRegionId,
+        selectedCountry: filterState.selectedCountry,
+        regionCountryMap,
       }
     );
-  }, [selectedWineId, dataset, filterState]);
+  }, [selectedWineId, dataset, filterState, regionCountryMap]);
 
   // If the currently selected wine is no longer in the active filter, automatically remove it
   useEffect(() => {
@@ -127,6 +145,8 @@ export const App: React.FC = () => {
       priceRange: filterState.priceRange,
       selectedCluster: filterState.selectedClusterId,
       selectedRegion: filterState.selectedRegionId,
+      selectedCountry: filterState.selectedCountry,
+      regionCountryMap,
     };
 
     const k = dataset.header?.kNeighbors ?? 5;
@@ -150,7 +170,7 @@ export const App: React.FC = () => {
       }
     }
     return twins;
-  }, [selectedWineId, isSelectedWineInFilter, dataset, filterState]);
+  }, [selectedWineId, isSelectedWineInFilter, dataset, filterState, regionCountryMap]);
 
   // Hovered wine preview metadata for lightweight hover tooltip
   const hoveredWine = useMemo(() => {
@@ -168,11 +188,13 @@ export const App: React.FC = () => {
         priceRange: filterState.priceRange,
         selectedCluster: filterState.selectedClusterId,
         selectedRegion: filterState.selectedRegionId,
+        selectedCountry: filterState.selectedCountry,
+        regionCountryMap,
       }
     );
     if (!inFilter) return null;
     return dataset.meta.wines[hoveredWineId] ?? null;
-  }, [hoveredWineId, selectedWineId, dataset, filterState]);
+  }, [hoveredWineId, selectedWineId, dataset, filterState, regionCountryMap]);
 
   const hoveredCluster = useMemo(() => {
     if (!hoveredWine || !dataset?.meta?.clusters) return null;
