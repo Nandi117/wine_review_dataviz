@@ -38,6 +38,9 @@ export interface ControlHUDProps {
   autoRotate?: boolean;
   onToggleAutoRotate?: (enabled: boolean) => void;
   matchingCount?: number;
+  onOpenClusterDrawer?: () => void;
+  isClusterDrawerOpen?: boolean;
+  onClusterSelect?: (clusterId: number | null) => void;
   className?: string;
 }
 
@@ -51,6 +54,9 @@ export const ControlHUD: React.FC<ControlHUDProps> = ({
   autoRotate = false,
   onToggleAutoRotate,
   matchingCount,
+  onOpenClusterDrawer,
+  isClusterDrawerOpen = false,
+  onClusterSelect,
   className,
 }) => {
   const [isExpanded, setIsExpanded] = useState(true);
@@ -136,13 +142,30 @@ export const ControlHUD: React.FC<ControlHUDProps> = ({
                 <span>Macro Clusters (Fibonacci Spiral)</span>
               </span>
               {filterState.selectedClusterId !== null && (
-                <button
-                  type="button"
-                  onClick={() => onFilterChange({ selectedClusterId: null })}
-                  className="text-[10px] text-[#c0b4c8] hover:text-white"
-                >
-                  All ({clusters.length})
-                </button>
+                <div className="flex items-center gap-2">
+                  {!isClusterDrawerOpen && onOpenClusterDrawer && (
+                    <button
+                      type="button"
+                      onClick={onOpenClusterDrawer}
+                      className="text-[10px] text-[#e5c158] hover:text-white underline underline-offset-2 transition"
+                    >
+                      View Breakdown
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (onClusterSelect) {
+                        onClusterSelect(null);
+                      } else {
+                        onFilterChange({ selectedClusterId: null });
+                      }
+                    }}
+                    className="text-[10px] text-[#c0b4c8] hover:text-white"
+                  >
+                    All ({clusters.length})
+                  </button>
+                </div>
               )}
             </div>
 
@@ -155,11 +178,25 @@ export const ControlHUD: React.FC<ControlHUDProps> = ({
                   <button
                     key={c.id}
                     type="button"
-                    onClick={() =>
-                      onFilterChange({
-                        selectedClusterId: isSelected ? null : c.id,
-                      })
-                    }
+                    onClick={() => {
+                      if (isSelected) {
+                        if (!isClusterDrawerOpen && onOpenClusterDrawer) {
+                          onOpenClusterDrawer();
+                        } else {
+                          if (onClusterSelect) {
+                            onClusterSelect(null);
+                          } else {
+                            onFilterChange({ selectedClusterId: null });
+                          }
+                        }
+                      } else {
+                        if (onClusterSelect) {
+                          onClusterSelect(c.id);
+                        } else {
+                          onFilterChange({ selectedClusterId: c.id });
+                        }
+                      }
+                    }}
                     className={cn(
                       'flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-left transition border',
                       isSelected

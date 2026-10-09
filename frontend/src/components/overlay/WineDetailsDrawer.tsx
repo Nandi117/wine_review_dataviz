@@ -23,6 +23,7 @@ import {
   ArrowRight,
   TrendingDown,
   TrendingUp,
+  ChevronLeft,
 } from 'lucide-react';
 import type { WineDetail, ClusterMeta, RegionMeta } from '../../types/wine';
 import { SOMMELIER_PALETTE } from '../canvas/InstancedWines';
@@ -45,6 +46,7 @@ export interface WineDetailsDrawerProps {
   sensoryTwins: readonly WineDetail[];
   onSelectTwin: (twinId: number) => void;
   onHoverTwin?: (twinId: number | null) => void;
+  onBackToCluster?: () => void;
   className?: string;
 }
 
@@ -89,6 +91,7 @@ export const WineDetailsDrawer: React.FC<WineDetailsDrawerProps> = ({
   sensoryTwins,
   onSelectTwin,
   onHoverTwin,
+  onBackToCluster,
   className,
 }) => {
   if (!isOpen || !wine) return null;
@@ -107,35 +110,53 @@ export const WineDetailsDrawer: React.FC<WineDetailsDrawerProps> = ({
       onPointerDown={(e) => e.stopPropagation()}
       onWheel={(e) => e.stopPropagation()}
     >
-      <div className="space-y-6">
-        {/* 1. Header with Close Button */}
-        <div className="flex items-start justify-between gap-4 border-b border-white/10 pb-4">
-          <div className="space-y-1">
-            <div className="flex items-center gap-2">
-              <span
-                className="h-2.5 w-2.5 rounded-full shadow-sm"
-                style={{ backgroundColor: clusterColor }}
-              />
-              <span className="text-[11px] font-medium uppercase tracking-wider text-[#d4a373]">
-                #{wine.id} • {wine.winery}
-              </span>
-            </div>
-            <h2 className="text-lg font-bold leading-snug text-white">
-              {wine.title}
-            </h2>
-            <p className="text-xs text-[#c0b4c8]">
-              {wine.variety || 'Fine Wine'}
-            </p>
-          </div>
+      <div className="space-y-5">
+        {/* Top Navigation & Action Bar */}
+        <div className="flex items-center justify-between gap-3 border-b border-white/10 pb-3">
+          {cluster !== null && onBackToCluster ? (
+            <button
+              type="button"
+              onClick={onBackToCluster}
+              className="group flex items-center gap-1.5 rounded-lg border border-white/10 bg-[#160f1d] px-2.5 py-1.5 text-xs text-[#c0b4c8] hover:border-[#e5c158]/50 hover:bg-[#201529] hover:text-white transition shadow-sm"
+              title="Return to Cluster Breakdown"
+            >
+              <ChevronLeft className="h-3.5 w-3.5 text-[#e5c158] transition group-hover:-translate-x-0.5" />
+              <span>Back to Cluster:</span>
+              <span className="text-[#fdf0d5] font-medium max-w-[190px] truncate">{cluster.title || cluster.name}</span>
+            </button>
+          ) : (
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-[#a69aa8]">
+              Wine Review
+            </span>
+          )}
 
           <button
             type="button"
             onClick={onClose}
-            className="rounded-xl border border-white/10 bg-[#1e1329] p-2 text-[#c0b4c8] hover:bg-[#2b1b3b] hover:text-white transition shadow-sm"
+            className="rounded-xl border border-white/10 bg-[#1e1329] p-2 text-[#c0b4c8] hover:bg-[#2b1b3b] hover:text-white transition shadow-sm flex-shrink-0"
             title="Close Drawer"
           >
             <X className="h-4 w-4" />
           </button>
+        </div>
+
+        {/* 1. Wine Identity Header */}
+        <div className="space-y-1.5 border-b border-white/10 pb-4">
+          <div className="flex items-center gap-2">
+            <span
+              className="h-2.5 w-2.5 rounded-full shadow-sm flex-shrink-0"
+              style={{ backgroundColor: clusterColor }}
+            />
+            <span className="text-[11px] font-medium uppercase tracking-wider text-[#d4a373]">
+              #{wine.id} • {wine.winery}
+            </span>
+          </div>
+          <h2 className="text-xl font-bold leading-snug text-white">
+            {wine.title}
+          </h2>
+          <p className="text-xs text-[#c0b4c8]">
+            {wine.variety || 'Fine Wine'}
+          </p>
         </div>
 
         {/* 2. Key Metrics Row: Score, Price, Appellation */}

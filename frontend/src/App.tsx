@@ -3,6 +3,7 @@ import { useWineData } from './hooks/useWineData';
 import { WineScene } from './components/canvas/WineScene';
 import { ControlHUD } from './components/overlay/ControlHUD';
 import { WineDetailsDrawer } from './components/overlay/WineDetailsDrawer';
+import { ClusterDetailsDrawer } from './components/overlay/ClusterDetailsDrawer';
 import { WineHoverTooltip } from './components/overlay/WineHoverTooltip';
 import { DEFAULT_FILTER_STATE, type FilterState, type WineDetail } from './types/wine';
 import { isInstanceVisible } from './math/conicalLayout';
@@ -21,17 +22,36 @@ export const App: React.FC = () => {
   // Selection and hover states
   const [hoveredWineId, setHoveredWineId] = useState<number | null>(null);
   const [selectedWineId, setSelectedWineId] = useState<number | null>(null);
+  const [isClusterDrawerOpen, setIsClusterDrawerOpen] = useState<boolean>(false);
 
-  // Filter mutation handlers
+  // Camera focus request (only dispatched when selecting a cluster from the left controller HUD)
+  const [cameraFocusRequest, setCameraFocusRequest] = useState<{ clusterId: number | null; timestamp: number } | null>(null);
+
+  // Filter mutation handlers (used by 3D canvas and general filters: does NOT jump camera and does NOT open drawer)
   const handleFilterChange = useCallback((updates: Partial<FilterState>) => {
     setFilterState((prev) => ({ ...prev, ...updates }));
-    if (updates.selectedClusterId !== undefined && updates.selectedClusterId !== null) {
-      setAutoRotate(false);
+    if (updates.selectedClusterId !== undefined && updates.selectedClusterId === null) {
+      setIsClusterDrawerOpen(false);
     }
   }, []);
 
+  // Dedicated cluster selector for left HUD (focuses camera AND opens breakdown drawer)
+  const handleHUDClusterSelect = useCallback((clusterId: number | null) => {
+    handleFilterChange({ selectedClusterId: clusterId });
+    setCameraFocusRequest({ clusterId, timestamp: Date.now() });
+    if (clusterId !== null) {
+      setAutoRotate(false);
+      setIsClusterDrawerOpen(true);
+      setSelectedWineId(null);
+    } else {
+      setIsClusterDrawerOpen(false);
+    }
+  }, [handleFilterChange]);
+
   const handleResetFilters = useCallback(() => {
     setFilterState(DEFAULT_FILTER_STATE);
+    setCameraFocusRequest({ clusterId: null, timestamp: Date.now() });
+    setIsClusterDrawerOpen(false);
   }, []);
 
   // Region country lookup array for instant O(1) indexed check
@@ -128,6 +148,12 @@ export const App: React.FC = () => {
     if (!selectedWine || !dataset?.meta?.clusters) return null;
     return dataset.meta.clusters[selectedWine.cluster_id] ?? null;
   }, [selectedWine, dataset]);
+
+  // Active macro cluster metadata from filter selection
+  const activeClusterMeta = useMemo(() => {
+    if (filterState.selectedClusterId === null || !dataset?.meta?.clusters) return null;
+    return dataset.meta.clusters[filterState.selectedClusterId] ?? null;
+  }, [filterState.selectedClusterId, dataset]);
 
   // Selected wine geographic region metadata
   const selectedRegion = useMemo(() => {
@@ -275,7 +301,9 @@ export const App: React.FC = () => {
         onHoverWine={setHoveredWineId}
         onSelectWine={setSelectedWineId}
         selectedClusterId={filterState.selectedClusterId}
+        cameraFocusRequest={cameraFocusRequest}
         onSelectCluster={(cId) => handleFilterChange({ selectedClusterId: cId })}
+        onCtrlClickCluster={handleHUDClusterSelect}
         colorMode={colorMode}
         enableBloom={true}
         enableSpheres={true}
@@ -288,12 +316,23 @@ export const App: React.FC = () => {
         dataset={dataset}
         filterState={filterState}
         onFilterChange={handleFilterChange}
+        onClusterSelect={handleHUDClusterSelect}
         onResetFilters={handleResetFilters}
         colorMode={colorMode}
         onColorModeChange={setColorMode}
         autoRotate={autoRotate}
         onToggleAutoRotate={setAutoRotate}
         matchingCount={matchingCount}
+        onOpenClusterDrawer={() => setIsClusterDrawerOpen(true)}
+        isClusterDrawerOpen={isClusterDrawerOpen}
+      />
+
+      {/* Slide-out Macro Cluster Breakdown Drawer */}
+      <ClusterDetailsDrawer
+        isOpen={selectedWineId === null && isClusterDrawerOpen && activeClusterMeta !== null}
+        onClose={() => setIsClusterDrawerOpen(false)}
+        cluster={activeClusterMeta}
+        dataset={dataset}
       />
 
       {/* Slide-out Sensory Twin & Budget Dupe Drawer (Feature 19) */}
@@ -301,11 +340,12 @@ export const App: React.FC = () => {
         isOpen={selectedWineId !== null && isSelectedWineInFilter && selectedWine !== null}
         onClose={() => setSelectedWineId(null)}
         wine={selectedWine}
-        cluster={selectedCluster}
+        cluster={selectedCluster ?? activeClusterMeta}
         region={selectedRegion}
         sensoryTwins={sensoryTwins}
         onSelectTwin={(twinId) => setSelectedWineId(twinId)}
         onHoverTwin={(twinId) => setHoveredWineId(twinId)}
+        onBackToCluster={activeClusterMeta ? () => setSelectedWineId(null) : undefined}
       />
 
       {/* Lightweight Hover Preview Tooltip (when drawer is closed) */}
@@ -326,7 +366,7 @@ export const App: React.FC = () => {
         </div>
 
         <div className="pointer-events-auto rounded-lg border border-white/5 bg-[#0f0a14]/70 px-3 py-1.5 backdrop-blur-md text-[11px]">
-          <span>Rotate: Drag • Zoom: Scroll • Pan: Right-Click • Click: Deep Wine Details</span>
+          <span>Rotate: Drag • Zoom: Scroll • Pan: Right-Click • Click: Wine Details • Ctrl+Click: Cluster Breakdown</span>
         </div>
       </footer>
     </div>

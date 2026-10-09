@@ -109,6 +109,7 @@ interface SingleClusterSphereProps {
   isSelected: boolean;
   isHovered: boolean;
   sharedGeometry: THREE.SphereGeometry;
+  onCtrlClick?: () => void;
 }
 
 /**
@@ -120,6 +121,7 @@ const SingleClusterSphere: React.FC<SingleClusterSphereProps> = ({
   isSelected,
   isHovered,
   sharedGeometry,
+  onCtrlClick,
 }) => {
   const materialRef = useRef<THREE.ShaderMaterial>(null);
 
@@ -157,6 +159,13 @@ const SingleClusterSphere: React.FC<SingleClusterSphereProps> = ({
       <mesh
         geometry={sharedGeometry}
         renderOrder={2} // Render after opaque geometry to blend cleanly
+        onClick={(e) => {
+          if (e.ctrlKey || e.metaKey) {
+            e.stopPropagation();
+            onCtrlClick?.();
+          }
+          // Normal click without Ctrl: do NOT stop propagation so it passes through to individual wines!
+        }}
       >
         <shaderMaterial
           ref={materialRef}
@@ -179,6 +188,7 @@ export interface ClusterSpheresProps {
   clustersMeta?: ClusterMeta[];
   selectedCluster?: number | null;
   onSelectCluster?: (clusterId: number | null) => void;
+  onCtrlClickCluster?: (clusterId: number) => void;
   visible?: boolean;
   radius?: number;
   showLabels?: boolean;
@@ -193,6 +203,8 @@ export const ClusterSpheres: React.FC<ClusterSpheresProps> = ({
   clusterCount = 10,
   clustersMeta = [],
   selectedCluster = null,
+  onSelectCluster,
+  onCtrlClickCluster,
   visible = true,
   radius = 24.0,
 }) => {
@@ -223,6 +235,13 @@ export const ClusterSpheres: React.FC<ClusterSpheresProps> = ({
             isSelected={isSelected}
             isHovered={false}
             sharedGeometry={sharedGeometry}
+            onCtrlClick={() => {
+              if (onCtrlClickCluster) {
+                onCtrlClickCluster(center.id);
+              } else if (onSelectCluster) {
+                onSelectCluster(isSelected ? null : center.id);
+              }
+            }}
           />
         );
       })}

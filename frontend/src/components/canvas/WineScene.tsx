@@ -28,8 +28,12 @@ export interface WineSceneProps {
   onSelectWine?: (wineId: number | null) => void;
   /** Active cluster selection */
   selectedClusterId?: number | null;
+  /** Explicit camera focus request (only triggered when user clicks cluster in left controller HUD) */
+  cameraFocusRequest?: { clusterId: number | null; timestamp: number } | null;
   /** Callback on cluster boundary sphere click */
   onSelectCluster?: (clusterId: number | null) => void;
+  /** Callback on Ctrl+click on cluster sphere or wine to focus cluster & open breakdown */
+  onCtrlClickCluster?: (clusterId: number) => void;
   /** Coloring scheme mode. Default: 'cluster' */
   colorMode?: 'cluster' | 'score' | 'price';
   /** Toggle for HDR selective emissive bloom on 92+ point wines (Feature 14) */
@@ -131,14 +135,14 @@ const SelectiveBloomPass: React.FC<SelectiveBloomPassProps> = ({ enabled }) => {
  * Smoothly animates camera and OrbitControls target to focus on selected cluster
  */
 interface ClusterCameraFocusProps {
-  selectedClusterId: number | null | undefined;
+  cameraFocusRequest?: { clusterId: number | null; timestamp: number } | null;
   clusterCount: number;
   controlsRef: React.RefObject<OrbitControlsImpl | null>;
   initialCameraPosition: [number, number, number];
 }
 
 const ClusterCameraFocus: React.FC<ClusterCameraFocusProps> = ({
-  selectedClusterId,
+  cameraFocusRequest,
   clusterCount,
   controlsRef,
   initialCameraPosition,
@@ -149,7 +153,6 @@ const ClusterCameraFocus: React.FC<ClusterCameraFocusProps> = ({
   const targetCamPos = useRef<THREE.Vector3>(new THREE.Vector3(...initialCameraPosition));
   const targetLookAt = useRef<THREE.Vector3>(new THREE.Vector3(0, 0, 0));
   const isTransitioning = useRef<boolean>(false);
-  const lastClusterRef = useRef<number | null | undefined>(undefined);
 
   // Stop automated lerping immediately if the user touches the controls or moves the camera
   useEffect(() => {
@@ -167,17 +170,13 @@ const ClusterCameraFocus: React.FC<ClusterCameraFocusProps> = ({
   }, [controlsRef]);
 
   useEffect(() => {
-    // Avoid running transition on initial mount when no cluster is selected
-    if (lastClusterRef.current === undefined) {
-      lastClusterRef.current = selectedClusterId;
-      return;
-    }
+    // Only animate camera when an explicit focus request was issued from the left controller
+    if (!cameraFocusRequest) return;
 
-    if (lastClusterRef.current === selectedClusterId) return;
-    lastClusterRef.current = selectedClusterId;
+    const { clusterId } = cameraFocusRequest;
 
-    if (selectedClusterId !== null && selectedClusterId !== undefined && selectedClusterId >= 0 && selectedClusterId < centers.length) {
-      const c = centers[selectedClusterId];
+    if (clusterId !== null && clusterId !== undefined && clusterId >= 0 && clusterId < centers.length) {
+      const c = centers[clusterId];
       const clusterPos = new THREE.Vector3(c.x, c.y, c.z);
       targetLookAt.current.copy(clusterPos);
 
@@ -189,13 +188,13 @@ const ClusterCameraFocus: React.FC<ClusterCameraFocusProps> = ({
       targetCamPos.current.copy(clusterPos).addScaledVector(outwardDir, 75.0);
       targetCamPos.current.y += 12.0; // Gentle elevation for depth
       isTransitioning.current = true;
-    } else {
+    } else if (clusterId === null) {
       // Reset back to overview
       targetLookAt.current.set(0, 0, 0);
       targetCamPos.current.set(...initialCameraPosition);
       isTransitioning.current = true;
     }
-  }, [selectedClusterId, centers, initialCameraPosition]);
+  }, [cameraFocusRequest, centers, initialCameraPosition]);
 
   useFrame((_, delta) => {
     if (!isTransitioning.current) return;
@@ -256,7 +255,9 @@ export const WineScene: React.FC<WineSceneProps> = ({
   onHoverWine,
   onSelectWine,
   selectedClusterId = null,
+  cameraFocusRequest = null,
   onSelectCluster,
+  onCtrlClickCluster,
   colorMode = 'cluster',
   enableBloom = true,
   enableSpheres = true,
@@ -264,6 +265,7 @@ export const WineScene: React.FC<WineSceneProps> = ({
   autoRotate = true,
   stemColor,
   showStats = false,
+  // Baseline vertical frustum coverage: initialCameraPosition = [0, 25, 320]
   initialCameraPosition = [238.4, -123.3, -193.8],
   children,
 }) => {
@@ -412,9 +414,9 @@ export const WineScene: React.FC<WineSceneProps> = ({
           }}
         />
 
-        {/* Smooth camera focus on selected cluster */}
+        {/* Smooth camera focus on selected cluster (only triggered from controller on the left) */}
         <ClusterCameraFocus
-          selectedClusterId={selectedClusterId}
+          cameraFocusRequest={cameraFocusRequest}
           clusterCount={clusterCount}
           controlsRef={controlsRef}
           initialCameraPosition={initialCameraPosition}
@@ -450,6 +452,7 @@ export const WineScene: React.FC<WineSceneProps> = ({
               isOrbitingRef={isOrbitingRef}
               onHover={onHoverWine}
               onClick={onSelectWine}
+              onCtrlClickCluster={onCtrlClickCluster}
               onWorldPositionsReady={setWorldPositions}
             />
           )}
@@ -472,6 +475,7 @@ export const WineScene: React.FC<WineSceneProps> = ({
               clustersMeta={clustersMeta}
               selectedCluster={selectedClusterId ?? filterState.selectedClusterId}
               onSelectCluster={onSelectCluster}
+              onCtrlClickCluster={onCtrlClickCluster}
               visible={enableSpheres}
               radius={24.0}
               showLabels={true}

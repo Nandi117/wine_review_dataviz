@@ -1,0 +1,102 @@
+/**
+ * frontend/src/components/overlay/cluster/ClusterTerroirBreakdown.tsx
+ *
+ * Terroir & Geographic Distribution card for the Macro Cluster.
+ * Highlights:
+ * - Top producing countries with visual percentages
+ * - Key appellations / subregions characterizing this profile
+ */
+
+import React from 'react';
+import type { GeographicStat } from '../../../utils/clusterAnalytics';
+import { Globe, MapPin } from 'lucide-react';
+
+interface ClusterTerroirBreakdownProps {
+  topCountries: GeographicStat[];
+  topAppellations: GeographicStat[];
+  accentColor: string;
+}
+
+export const ClusterTerroirBreakdown: React.FC<ClusterTerroirBreakdownProps> = ({
+  topCountries,
+  topAppellations,
+  accentColor,
+}) => {
+  if (!topCountries || topCountries.length === 0) return null;
+
+  return (
+    <div className="space-y-3.5">
+      <div className="flex items-center justify-between">
+        <h4 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#e5c158]">
+          <Globe className="h-3.5 w-3.5 text-[#e5c158]" />
+          <span>Geographic Terroir</span>
+        </h4>
+        <span className="text-[10px] text-[#a69aa8]">Origin Distribution</span>
+      </div>
+
+      {/* Top Producing Countries */}
+      <div className="space-y-1.5 rounded-xl border border-white/5 bg-[#140d1a]/80 p-2.5 backdrop-blur-md">
+        <span className="text-[10.5px] font-medium text-[#c0b4c8] block mb-1">Leading Countries</span>
+        <div className="space-y-1.5">
+          {topCountries.map((c) => (
+            <div key={c.name} className="space-y-1">
+              <div className="flex items-center justify-between text-[11px]">
+                <span className="font-medium text-[#fdf0d5] flex items-center gap-1.5">
+                  <span
+                    className="h-1.5 w-1.5 rounded-full"
+                    style={{ backgroundColor: accentColor }}
+                  />
+                  {c.name}
+                </span>
+                <span className="text-[10px] text-[#c0b4c8] font-mono">
+                  {c.count.toLocaleString()} ({c.percentage}%)
+                </span>
+              </div>
+              <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/5">
+                <div
+                  className="h-full rounded-full transition-all duration-500"
+                  style={{
+                    width: `${c.percentage}%`,
+                    backgroundColor: accentColor,
+                  }}
+                />
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Top Appellations / Subregions */}
+      {topAppellations && topAppellations.length > 0 && (
+        <div className="space-y-1.5">
+          <span className="text-[10.5px] font-medium text-[#c0b4c8] flex items-center gap-1">
+            <MapPin className="h-3 w-3 text-[#e5c158]" />
+            <span>Notable Appellations & Regions</span>
+          </span>
+          <div className="grid grid-cols-2 gap-1.5">
+            {topAppellations.map((app) => (
+              <div
+                key={app.name}
+                className="flex flex-col rounded-lg border border-white/5 bg-[#140d1a]/80 p-2 backdrop-blur-sm"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="truncate text-[11px] font-medium text-[#fdf0d5]" title={app.name}>
+                    {app.name}
+                  </span>
+                  <span className="text-[9.5px] font-semibold text-[#e5c158]">
+                    {app.percentage}%
+                  </span>
+                </div>
+                {app.secondary && (
+                  <span className="text-[9.5px] text-[#a69aa8] truncate">
+                    {app.secondary} • {app.count.toLocaleString()} wines
+                  </span>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};

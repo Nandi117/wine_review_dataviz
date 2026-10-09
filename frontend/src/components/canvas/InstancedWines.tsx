@@ -80,6 +80,8 @@ export interface InstancedWinesProps {
   readonly onHover?: (index: number | null) => void;
   /** Selection click callback */
   readonly onClick?: (index: number | null) => void;
+  /** Ctrl+Click callback to focus cluster */
+  readonly onCtrlClickCluster?: (clusterId: number) => void;
   /** Optional callback providing precomputed world positions array to parent scene */
   readonly onWorldPositionsReady?: (worldPositions: Float32Array) => void;
   /** Reference to orbit controls active drag state */
@@ -144,6 +146,7 @@ export const InstancedWines: React.FC<InstancedWinesProps> = ({
   isOrbitingRef,
   onHover,
   onClick,
+  onCtrlClickCluster,
   onWorldPositionsReady,
 }) => {
   const meshRef = useRef<THREE.InstancedMesh>(null);
@@ -567,11 +570,20 @@ export const InstancedWines: React.FC<InstancedWinesProps> = ({
         { ...filterState, regionCountryMap }
       );
 
-      if (visible && onClick) {
-        onClick(id);
+      if (visible) {
+        if ((event.ctrlKey || event.metaKey) && onCtrlClickCluster) {
+          const cId = clusterIds[id];
+          if (cId !== undefined) {
+            onCtrlClickCluster(cId);
+            return;
+          }
+        }
+        if (onClick) {
+          onClick(id);
+        }
       }
     },
-    [dataset.scores, dataset.prices, clusterIds, regionIds, filterState, regionCountryMap, onClick, isOrbitingRef]
+    [dataset.scores, dataset.prices, clusterIds, regionIds, filterState, regionCountryMap, onClick, onCtrlClickCluster, isOrbitingRef]
   );
 
   // 10. Clean up WebGL resources on unmount
