@@ -1,6 +1,10 @@
 # Implementation Plan: Wine Review DataViz
 
-This document outlines the concrete technical implementation plan based on our design alignment.
+> [!NOTE]
+> **Upgraded Architecture Plan Available:**  
+> For the comprehensive, upgraded sensory pipeline plan addressing the 47% mega-cluster, grounded LLM distillation, reviewer bias elimination, and zero-hallucination verification, see [`FINAL_ARCHITECTURE_IMPLEMENTATION_PLAN.md`](file:///c:/wine_review_dataviz/docs/FINAL_ARCHITECTURE_IMPLEMENTATION_PLAN.md).
+
+This document outlines the concrete technical implementation plan based on our initial design alignment.
 
 ## 1. Data Pipeline & Aroma Engineering (Python)
 **Stack:** `pandas`, `spacy`, `sentence-transformers`, `scikit-learn`, `umap-learn`, `numpy`
