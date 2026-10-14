@@ -1,27 +1,28 @@
 # Final Architecture Implementation Plan: Upgraded Sensory ML Pipeline
 
-**Status:** Approved Architecture Plan  
+**Status:** Approved Architecture Plan (Refined)  
 **Target Project:** 3D WebGL Wine Review Data Visualization (`c:\wine_review_dataviz`)  
-**Scope:** Data Pipeline, LLM Distillation, Canonical Embeddings, Two-Tier Clustering, and WebGL Zero-Parse Serialization  
+**Scope:** Data Pipeline, Grounded LLM Distillation, Canonical Embeddings, Global Organic Clustering, and WebGL Zero-Parse Serialization  
 
 ---
 
 ## 1. Executive Summary & Problem Diagnosis
 
-The current data pipeline successfully processes 129,971 wine reviews into a custom WebGL binary buffer (`wine_data.bin`), but empirical dataset auditing revealed three critical flaws:
+The current data pipeline successfully processes 129,971 wine reviews into a custom WebGL binary buffer (`wine_data.bin`), but empirical dataset auditing revealed three core challenges:
 
-1. **The 47.2% Mega-Cluster Flaw:**
-   - MiniBatchKMeans on linear TF-IDF + TruncatedSVD embeddings lumps **61,426 wines (47.26%)** into a single monolithic cluster (`Cluster 0: "Structured Red Cherry Reds"`), leaving remaining clusters fragmented.
+1. **The Confounded Mega-Cluster:**
+   - MiniBatchKMeans on linear TF-IDF + TruncatedSVD embeddings lumps **61,426 wines (47.26%)** into a single monolithic cluster (`Cluster 0: "Structured Red Cherry Reds"`), not because those wines are identical, but because classical TF-IDF fails to separate nuance when critic vocabulary overlaps heavily.
 2. **The Exact-Match Aroma Extraction Blindspot:**
    - Exact-string regex and CountVectorizer completely miss plurals (*"blackberries"*, *"plums"*), morphological derivations (*"minerality"*, *"peppery"*, *"oaky"*), and sommelier metaphors (*"pencil shavings"*, *"forest floor after rain"*).
 3. **Reviewer Stylometric Confounding:**
-   - A single critic (Roger Voss) authored **25,514 reviews (19.63%)**, and the top 5 critics authored over 50% of the dataset. Raw transformer embeddings inadvertently cluster critics' writing templates rather than the wine's actual terroir and flavor profile.
+   - A single critic (Roger Voss) authored **25,514 reviews (19.63%)**, and the top 5 critics authored over 50% of the dataset. Raw transformer embeddings inadvertently cluster critics' sentence templates rather than the wine's actual terroir and flavor profile.
 
-### The Solution: Grounded Distillation & Two-Tier Manifold Architecture
+### The Solution: Grounded Distillation & Organic Global Manifold Clustering
 This implementation plan replaces the classical NLP front-half with:
 * **Grounded LLM Distillation with Deterministic Quote Validation:** Guarantees 0% hallucinations through exact substring proof verification and explicit `"not_mentioned"` enums.
 * **Canonical Reviewer-Neutral Projection:** Discards authorial prose and reconstructs uniform, standardized sensory descriptions before embedding.
-* **Two-Tier Hierarchical Clustering:** First partitions by broad wine style (*Reds*, *Whites*, *Rosé/Sparkling*), then clusters by stylistic sub-profiles, permanently eliminating the mega-cluster.
+* **Single Global Organic Clustering:** Clusters all wines together directly on 384D L2-normalized embeddings without rigid hardcoded tier walls. Mathematical density dictates cluster size organically: **clusters do not need to be artificially balanced or evenly sized**, as large groups of naturally similar wines (e.g., structured full-bodied reds) are expected and embraced.
+* **Sensory-Only Master Sommelier Titles:** Focuses purely on authentic tasting notes, structural mouthfeel, and aroma descriptors (e.g., *"Dark Fruit, Wet Earth & Grippy Tannins"*), without forcing rigid generic style categories.
 * **Strict Binary Contract Preservation:** Retains the exact $64 + 44N$ byte WebGL binary format and $(N, 5)$ `uint32` nearest-neighbor graph with zero breaking changes to the React Three Fiber frontend.
 
 ---
@@ -41,10 +42,11 @@ This implementation plan replaces the classical NLP front-half with:
                        ▼
 ┌─────────────────────────────────────────────────────────────┐
 │ STAGE 2: Grounded LLM Sensory Distillation (distill.py)     │
+│ • Local Ollama batch processing (llama3:8b)                  │
 │ • Greedy decoding (Temperature = 0.0)                       │
 │ • Strict JSON Schema with 'evidence_quote' strings          │
 │ • "not_mentioned" enums for missing tannins/acidity/body    │
-│ • Local vLLM / Ollama (Qwen2.5-3B) or Cloud Batch API       │
+│ • Checkpointed SQLite/JSONL cache with resume support       │
 └──────────────────────┬──────────────────────────────────────┘
                        │
                        ▼
@@ -65,14 +67,15 @@ This implementation plan replaces the classical NLP front-half with:
          ┌─────────────┴─────────────────────────────┐
          ▼                                           ▼
 ┌──────────────────────────────────┐ ┌──────────────────────────────────┐
-│ STAGE 5: Two-Tier Clustering     │ │ STAGE 7: Sensory Twins Graph     │
+│ STAGE 5: Global Organic Cluster  │ │ STAGE 7: Sensory Twins Graph     │
 │ (clustering.py)                  │ │ (neighbors.py)                   │
-│ • Tier 1: Red / White / Other    │ │ • PyNNDescent (metric="cosine")  │
-│ • Tier 2: MiniBatchKMeans        │ │ • Output: (N, 5) uint32          │
-│   (Reds: 6, Whites: 5, Other: 3) │ │ • Strictly 0 self-loops,         │
-│ • Global k = 14 balanced clusters│ │   strictly distinct indices      │
-│ • One-shot Master Sommelier      │ └─────────────────┬────────────────┘
-│   titles via LLM centroid prompt │                   │
+│ • Single-pass global clustering  │ │ • PyNNDescent (metric="cosine")  │
+│   on 384D sensory embeddings     │ │ • Output: (N, 5) uint32          │
+│ • Dynamic k in [8, 16] via CH,   │ │ • Strictly 0 self-loops,         │
+│   DB & Silhouette composite score│ │   strictly distinct indices      │
+│ • Unconstrained cluster sizes    │ └─────────────────┬────────────────┘
+│   (natural density respected)    │                   │
+│ • Sensory-Only Sommelier titles  │                   │
 └────────────────┬─────────────────┘                   │
                  │                                     │
                  ▼                                     │
@@ -89,7 +92,7 @@ This implementation plan replaces the classical NLP front-half with:
                                     ▼
 ┌─────────────────────────────────────────────────────────────┐
 │ STAGE 8: Zero-Parse Binary Serialization (export_bin.py)    │
-│ • wine_data.bin: exactly 64 + 44N bytes (5.45 MB)           │
+│ • wine_data.bin: exactly 64 + 44N bytes (5.72 MB)           │
 │ • wine_meta.json: verified aroma tags, regions, clusters    │
 └──────────────────────────────────┬──────────────────────────┘
                                    │
@@ -98,6 +101,7 @@ This implementation plan replaces the classical NLP front-half with:
 │ STAGE 9: WebGL 3D Visualization (React Three Fiber)         │
 │ • Web Worker ArrayBuffer zero-copy transfer                 │
 │ • THREE.InstancedMesh on Fibonacci Conical Spiral           │
+│ • Cluster Breakdown Drawer & Radar Chart                    │
 │ • Dynamic 3D Quadratic Bezier Splines on node hover         │
 │ • Budget Dupes Drawer & Filter HUD Sliders                  │
 └─────────────────────────────────────────────────────────────┘
@@ -111,6 +115,11 @@ This implementation plan replaces the classical NLP front-half with:
 
 #### Purpose
 Extracts physical sensory attributes while rejecting authorial filler, cellaring recommendations (*"drink from 2020"*), and marketing language.
+
+#### Local Execution Engine: Ollama Batch Processing
+- Engine: Local Ollama instance via HTTP API (`http://127.0.0.1:11434/api/generate`)
+- Model: `llama3:8b` (or `llama3.1:8b`, already installed locally in Ollama)
+- Robust Checkpointing: Appends verified outputs to a local SQLite database or JSONL cache (`data_pipeline/cache/distill_cache.jsonl`), allowing instantaneous resume if interrupted.
 
 #### Pydantic Schema (`schemas.py`)
 ```python
@@ -200,44 +209,40 @@ def build_canonical_sensory_string(variety: str, profile: dict) -> str:
 
 ---
 
-### 3.3. Stage 5: Dynamic Two-Tier Hierarchical Clustering (`data_pipeline/clustering.py`)
+### 3.3. Stage 5: Global Organic Clustering (`data_pipeline/clustering.py`)
 
 #### Purpose
-Eliminates the 61,426-wine mega-cluster by combining domain partitioning with **fully dynamic $k$ optimization**—the total cluster count is not hardcoded to 14, but mathematically discovered based on dataset topology.
+Clusters all 129,971 wines globally on the 384D sensory manifold without artificial size caps or forced tier barriers. The model respects natural data density: if 30–40% of the dataset consists of similar structured red wines, they form a cohesive, organically large cluster rather than being arbitrarily split.
 
 #### Dynamic Cluster Discovery Algorithm
-1. **Tier 1 (Broad Varietal/Type Partitioning):**
-   * **Reds ($\approx 75,000$ wines):** Cabernet, Pinot Noir, Merlot, Syrah, Sangiovese, etc.
-   * **Whites ($\approx 40,000$ wines):** Chardonnay, Sauvignon Blanc, Riesling, etc.
-   * **Rosés & Sparkling ($\approx 15,000$ wines):** Rosé, Champagne, Cava, Prosecco, etc.
+1. **Direct Global Embedding Space:**
+   All 129,971 L2-normalized 384D vectors are clustered together in a single global space. The embeddings naturally separate flavor profiles along continuous sensory dimensions (e.g., crisp mineral acidity vs. bold tannic dark fruit vs. aromatic floral notes).
 
-2. **Tier 2 (Per-Partition Dynamic $k$ Evaluation):**
-   Instead of guessing or fixing sub-cluster counts, the pipeline runs [`evaluate_optimal_k()`](file:///c:/wine_review_dataviz/data_pipeline/clustering.py#L121-L260) independently on each partition across candidate ranges:
-   * **Reds:** Searches $k_{\text{red}} \in [4, 9]$
-   * **Whites:** Searches $k_{\text{white}} \in [3, 7]$
-   * **Other:** Searches $k_{\text{other}} \in [2, 4]$
-
-   For each candidate $k$, three complementary metrics are evaluated:
+2. **Dynamic $k$ Evaluation:**
+   The pipeline evaluates candidate cluster counts $k \in [8, 16]$ using MiniBatchKMeans. For each candidate $k$, three complementary mathematical metrics are evaluated:
    * **Calinski-Harabasz ($CH$):** Between-group variance vs. within-group variance (higher is better).
    * **Davies-Bouldin ($DB$):** Cluster separation ratio (lower is better).
    * **Subsampled Silhouette ($Sil$):** Cohesion vs. separation across 5,000 samples (higher is better).
 
-   The optimal count $k^*$ for each partition maximizes the min-max normalized composite score:
+   The optimal cluster count $k^*$ maximizes the min-max normalized composite score:
    $$\text{Score}(k) = 0.35 \cdot \tilde{z}_{CH}(k) + 0.35 \cdot \tilde{z}_{DB}(k) + 0.30 \cdot \tilde{z}_{Sil}(k)$$
 
-3. **Dynamic Total Cluster Count ($K_{\text{total}}$):**
-   $$K_{\text{total}} = k_{\text{red}}^* + k_{\text{white}}^* + k_{\text{other}}^*$$
-   * Depending on dataset density, $K_{\text{total}}$ will naturally resolve to an optimal number (e.g. $11, 12, 14, \text{ or } 16$ clusters).
-   * Contiguous cluster IDs are assigned: $c \in [0, K_{\text{total}} - 1]$.
+3. **Unconstrained Cluster Sizes (Organic Density):**
+   * **No artificial cluster size caps:** Clusters naturally scale with the data. Cohesive styles form larger clusters; rare styles form compact clusters.
+   * **Minimum Viability Guardrail:** Every cluster must have $\ge 1,000$ wines (prevents degenerate singleton clusters), and no single cluster may exceed $60\%$ (prevents collapsing the entire dataset into one blob).
 
 4. **Seamless Frontend WebGL Dynamic Scaling:**
    The React Three Fiber frontend is already **100% dynamic**:
    * [`conicalLayout.ts`](file:///c:/wine_review_dataviz/frontend/src/math/conicalLayout.ts#L87-L123) takes `clusterCount` directly as a parameter.
-   * Clusters are distributed along the Fibonacci Conical Spiral at parametric heights $t_c = \frac{c + 0.5}{K_{\text{total}}}$ and golden angles $\theta_c = c \times 137.5077^\circ$.
-   * Whether $K=11$ or $K=16$, the WebGL engine dynamically recalculates bounding spheres and cluster centers with zero manual adjustments.
+   * Clusters are distributed along the Fibonacci Conical Spiral at parametric heights $t_c = \frac{c + 0.5}{k^*}$ and golden angles $\theta_c = c \times 137.5077^\circ$.
+   * Whether $k=9, 11, \text{ or } 14$, the WebGL engine dynamically recalculates bounding spheres and cluster centers with zero manual adjustments.
 
-5. **One-Shot Master Sommelier Title Generation:**
-   Once $K_{\text{total}}$ is dynamically determined, a single LLM prompt receives the centroid stats (top varieties, top regions, verified aromas) for all $K_{\text{total}}$ clusters to synthesize professional, non-duplicative names (e.g., *"Bordeaux Legends: Graphite, Cassis & Structured Tannins"*).
+5. **Sensory-Only Sommelier Title Synthesis:**
+   Once $k^*$ clusters are formed, a single prompt receives centroid statistics (top verified aroma tags, dominant varietals, acidity/tannin/body profiles) for all clusters to synthesize pure sensory tasting descriptors:
+   * Example: *"Dark Fruit, Wet Earth & Grippy Tannins"*
+   * Example: *"Crisp Citrus, Green Apple & High Acidity"*
+   * Example: *"Ripe Stone Fruit, Vanilla & Buttery Oak"*
+   * Avoids forced generic classification tags, keeping descriptions grounded in actual sensory qualities.
 
 ---
 
@@ -262,7 +267,7 @@ Preserves the zero-parse binary format loaded directly by the frontend Web Worke
   * Magic: `0x454E4957` (`'WINE'`)
   * Version: `1`
   * Record Count: `129,971`
-  * Cluster Count: `14`
+  * Cluster Count: $k^*$ (dynamically discovered, e.g. 10–14)
   * Offsets for all 6 columnar sections
 * **Payload Sections (Strictly 4-byte aligned):**
   $$\begin{aligned}
@@ -278,7 +283,7 @@ Preserves the zero-parse binary format loaded directly by the frontend Web Worke
 
 #### Companion Metadata (`wine_meta.json`)
 * Ingests verified aroma tags and structural attributes into each wine entry (`wines[i].aroma_tags`, `wines[i].structure`).
-* Contains sommelier cluster descriptions and region lookup tables for the UI overlay drawers.
+* Contains sensory cluster titles, descriptive stats, and region lookup tables for the UI overlay drawers (`ClusterDetailsDrawer` and `WineDetailsDrawer`).
 
 ---
 
@@ -287,17 +292,18 @@ Preserves the zero-parse binary format loaded directly by the frontend Web Worke
 ### Phase 1: Environment & Engine Setup
 * Install lightweight requirements:
   ```bash
-  pip install sentence-transformers pydantic pynndescent umap-learn
+  pip install sentence-transformers pydantic pynndescent umap-learn requests
   ```
-* For LLM distillation, select one of the following execution engines:
-  * **Option A (Fastest Local GPU):** `vLLM` with `Qwen/Qwen2.5-3B-Instruct` (throughput: ~120–180 reviews/sec $\to$ ~15–20 minutes total).
-  * **Option B (Local Ollama / CPU):** `ollama run qwen2.5:3b` with asynchronous worker pool (~2–3 hours total).
-  * **Option C (Cloud Batch API):** Gemini 1.5 Flash Batch or OpenAI GPT-4o-mini Batch API (~1 hour, total cost $\approx \$2.50$).
+* Verify Ollama is running locally:
+  ```bash
+  ollama list
+  ```
+  Uses `llama3:8b` (or `llama3.1:8b`) with SQLite/JSONL checkpointing.
 
 ### Phase 2: Pilot Validation Run (500 Records)
 * Run pilot script on 500 samples:
   ```bash
-  python -m data_pipeline.main --sample-size 500 --use-llm-distill
+  python -m data_pipeline.main --sample-size 500 --use-llm-distill --ollama-model llama3:8b
   ```
 * Validate:
   1. `verify_extraction()` rejects 100% of hallucinations.
@@ -305,21 +311,22 @@ Preserves the zero-parse binary format loaded directly by the frontend Web Worke
   3. Binary roundtrip test passes with 0 float error.
 
 ### Phase 3: Full Dataset Execution (129,971 Records)
-* Execute full offline run:
+* Execute full offline run with checkpoint resume:
   ```bash
-  python -m data_pipeline.main --distill-engine vllm --output-bin frontend/public/wine_data.bin --output-meta frontend/public/wine_meta.json
+  python -m data_pipeline.main --distill-engine ollama --ollama-model llama3:8b --output-bin frontend/public/wine_data.bin --output-meta frontend/public/wine_meta.json
   ```
 * Automated sanity checks:
-  1. Maximum cluster percentage $< 16\%$ (Mega-cluster resolved).
+  1. Minimum Viability Guardrail: every cluster has $\ge 1,000$ wines; no single cluster $> 60\%$.
   2. Normalized Mutual Information (NMI) between `cluster_id` and `taster_name` $< 0.12$ (Reviewer bias eliminated).
   3. Total aroma extraction count exceeds 250,000 (Plurals, adjectives, and metaphors captured).
 
 ### Phase 4: Frontend Visual & Interactive Verification
 1. Launch Vite dev server: `npm run dev` in `frontend/`.
 2. Verify Web Worker loads `wine_data.bin` in $< 50\text{ ms}$ with zero frame drops.
-3. Confirm Fibonacci conical grape layout cleanly separates the 14 clusters.
+3. Confirm Fibonacci conical grape layout cleanly separates the $k^*$ clusters.
 4. Hover over individual wines to verify smooth 3D Quadratic Bezier spline connections to top-5 sensory twins.
-5. Inspect the Wine Details Drawer to verify verified aroma badges and budget dupe recommendations.
+5. Inspect the Cluster Breakdown Drawer (`ClusterDetailsDrawer`) to verify sensory radar chart and varietal/price/score distributions.
+6. Inspect the Wine Details Drawer (`WineDetailsDrawer`) with uncrowded top navigation and budget dupe recommendations.
 
 ---
 
@@ -327,7 +334,7 @@ Preserves the zero-parse binary format loaded directly by the frontend Web Worke
 
 | Metric | Target Contract | Verification Method |
 |---|---|---|
-| **Max Cluster Share** | $\le 16.0\%$ of dataset | `assert max(c.percentage for c in clusters) <= 16.0` |
+| **Cluster Size Viability** | $\ge 1,000$ wines/cluster, $\le 60.0\%$ max share | `assert min(c.count) >= 1000 and max(c.percentage) <= 60.0` |
 | **Reviewer Independence** | NMI(Cluster, Taster) $\le 0.12$ | `sklearn.metrics.normalized_mutual_info_score` |
 | **Hallucination Rate** | Strictly $0.0\%$ | Substring verification: `evidence_quote in review` |
 | **Aroma Extraction Yield** | $\ge 90\%$ of reviews with $\ge 1$ aroma | Verification of `wine_meta.json` aroma tags |
