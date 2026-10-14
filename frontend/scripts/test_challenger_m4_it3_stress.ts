@@ -6,7 +6,7 @@
  * on writeNeighborSplinesBuffer and NeighborSplines component guard.
  */
 
-import { writeNeighborSplinesBuffer, DEFAULT_SEGMENTS_PER_CURVE, DEFAULT_ARCH_HEIGHT } from '../src/math/bezierSpline';
+import { writeNeighborSplinesBuffer, DEFAULT_SEGMENTS_PER_CURVE } from '../src/math/bezierSpline';
 
 console.log('='.repeat(80));
 console.log('CHALLENGER M4 ITERATION 3: EXHAUSTIVE EMPIRICAL STRESS TEST');

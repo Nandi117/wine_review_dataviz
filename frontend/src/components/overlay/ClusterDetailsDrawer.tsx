@@ -42,13 +42,9 @@ export const ClusterDetailsDrawer: React.FC<ClusterDetailsDrawerProps> = ({
   dataset,
   className,
 }) => {
-  // If not open or no cluster selected, render nothing
-  if (!isOpen || !cluster) return null;
-
-  const clusterColor = SOMMELIER_PALETTE[cluster.id % SOMMELIER_PALETTE.length] || '#e5c158';
-
   // Compute breakdown analytics memoized
   const breakdown = useMemo(() => {
+    if (!cluster) return null;
     return computeClusterBreakdown(
       cluster.id,
       cluster,
@@ -56,6 +52,11 @@ export const ClusterDetailsDrawer: React.FC<ClusterDetailsDrawerProps> = ({
       dataset?.meta?.regions
     );
   }, [cluster, dataset]);
+
+  // If not open or no cluster selected, render nothing
+  if (!isOpen || !cluster) return null;
+
+  const clusterColor = SOMMELIER_PALETTE[cluster.id % SOMMELIER_PALETTE.length] || '#e5c158';
 
   const totalReviews = dataset?.meta?.record_count || dataset?.header?.recordCount || 129971;
   const wineCount = cluster.count || breakdown?.totalWines || 0;

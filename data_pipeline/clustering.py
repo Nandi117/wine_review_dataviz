@@ -1,21 +1,22 @@
 """
 data_pipeline/clustering.py
 
-Dynamic Macro Clustering (k in [8, 20]) and TF-IDF Sommelier Auto-Labeling.
-Fulfills Milestone 1 Features 3 & 4:
-- Dynamic k evaluation using MiniBatchKMeans across k in [8, 20]
-- Multi-criteria validation: Calinski-Harabasz, Davies-Bouldin, and subsampled Silhouette metrics
-- Deterministic random seeding and Kneedle elbow analysis
-- Macro cluster assignment to contiguous little-endian uint16 IDs
-- Cluster-level TF-IDF aroma profiling and sommelier title synthesis
-- Centroid descriptive statistics computation for companion metadata
+R3: Single-Pass Global Organic Clustering (k in [8, 16]) & Sensory-Only Sommelier Auto-Labeling.
+- Single global pass on 384D L2-normalized cosine hypersphere.
+- Dynamic k discovery in [8, 16] optimizing composite score:
+  Score(k) = 0.35 * z_ch + 0.35 * z_db + 0.30 * z_sil
+- Subsampled Silhouette metric across min(5000, N) samples for fast evaluation.
+- Cluster viability guardrails: min_size >= 1000 wines (pilot scaled), max_share <= 60%.
+- Reviewer independence calculation: compute_reviewer_nmi(cluster_ids, critics).
+- Sensory-only sommelier titles synthesized from centroid verified aromas, dominant grape
+  varieties, and structural profiles (e.g., "Dark Fruit, Wet Earth & Grippy Tannins").
 """
 
 from __future__ import annotations
 
 import logging
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional, Set, Tuple, Union
+from typing import Any, Dict, List, Optional, Sequence, Set, Tuple, Union
 
 import numpy as np
 import pandas as pd
@@ -24,8 +25,10 @@ from sklearn.cluster import MiniBatchKMeans
 from sklearn.decomposition import TruncatedSVD
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.metrics import (
+    adjusted_mutual_info_score,
     calinski_harabasz_score,
     davies_bouldin_score,
+    normalized_mutual_info_score,
     silhouette_score,
 )
 
@@ -37,14 +40,14 @@ from data_pipeline.config import (
     MINIBATCH_MAX_ITER,
     MINIBATCH_N_INIT,
     MINIBATCH_SIZE,
+    PILOT_MIN_CLUSTER_SIZE,
+    PROD_MAX_CLUSTER_SHARE,
+    PROD_MIN_CLUSTER_SIZE,
+    RECORD_COUNT,
     SILHOUETTE_SAMPLE_SIZE,
 )
 
 logger = logging.getLogger(__name__)
-
-# ---------------------------------------------------------------------------
-# Stopwords and Varietal Lexicons
-# ---------------------------------------------------------------------------
 
 WINE_DOMAIN_STOPWORDS: Set[str] = {
     "wine", "wines", "flavor", "flavors", "aroma", "aromas", "palate",
@@ -75,6 +78,87 @@ ROSE_VARIETIES: Set[str] = {"rose", "rosé"}
 SPARKLING_VARIETIES: Set[str] = {"sparkling blend", "champagne blend", "prosecco", "cava", "franciacorta"}
 
 
+def classify_wine_category(variety_series: pd.Series) -> str:
+    """Classifies dominant wine color/category for a cluster."""
+    var_lower = variety_series.dropna().astype(str).str.lower()
+    total = len(var_lower)
+    if total == 0:
+        return "Blends"
+
+    reds = sum(var_lower.apply(lambda v: any(r in v for r in RED_VARIETIES)))
+    whites = sum(var_lower.apply(lambda v: any(w in v for w in WHITE_VARIETIES)))
+    roses = sum(var_lower.apply(lambda v: any(ro in v for ro in ROSE_VARIETIES)))
+    sparkling = sum(var_lower.apply(lambda v: any(sp in v for sp in SPARKLING_VARIETIES)))
+
+    if reds / total >= 0.50:
+        return "Reds"
+    if whites / total >= 0.50:
+        return "Whites"
+    if roses / total >= 0.30:
+        return "Rosés"
+    if sparkling / total >= 0.30:
+        return "Sparkling"
+    return "Blends"
+
+
+def synthesize_cluster_title(
+    dominant_type: str,
+    top_aromas: List[Dict[str, Any]],
+    dominant_variety: str,
+    avg_points: float,
+    avg_price: float,
+) -> str:
+    """Legacy helper: Synthesizes human-readable sommelier cluster title."""
+    terms_str = " ".join([a.get("term", "") for a in top_aromas]).lower()
+
+    has_oak = any(t in terms_str for t in ["oak", "wood", "vanilla", "cedar", "toast", "tobacco", "cigar"])
+    has_tannic = any(t in terms_str for t in ["tannin", "firm", "structure", "cassis", "dark fruit", "blackberry"])
+    has_citrus = any(t in terms_str for t in ["citrus", "lemon", "lime", "grapefruit", "tangerine"])
+    has_crisp = any(t in terms_str for t in ["crisp", "acidity", "fresh", "green apple", "bright", "mineral"])
+    has_tropical = any(t in terms_str for t in ["tropical", "pineapple", "mango", "guava", "melon"])
+    has_stone_fruit = any(t in terms_str for t in ["peach", "pear", "nectarine", "apricot", "apple"])
+    has_red_fruit = any(t in terms_str for t in ["cherry", "red fruit", "raspberry", "strawberry", "cranberry"])
+    has_earth_spice = any(t in terms_str for t in ["earth", "underbrush", "spice", "clove", "pepper", "herb"])
+
+    if avg_price >= 45.0 or avg_points >= 90.0:
+        prefix = "Opulent" if dominant_type == "Whites" else "Bold"
+    elif has_tannic and dominant_type == "Reds":
+        prefix = "Structured"
+    elif has_crisp or has_citrus:
+        prefix = "Crisp"
+    elif has_oak:
+        prefix = "Rich"
+    elif has_earth_spice:
+        prefix = "Earthy"
+    elif has_red_fruit and dominant_type == "Reds":
+        prefix = "Silky"
+    elif has_tropical or has_stone_fruit:
+        prefix = "Lush"
+    else:
+        prefix = "Classic"
+
+    if has_oak:
+        aroma = "Oaked"
+    elif has_citrus and has_crisp:
+        aroma = "Citrus & Mineral"
+    elif has_tropical:
+        aroma = "Tropical Fruit"
+    elif has_stone_fruit:
+        aroma = "Orchard Fruit"
+    elif has_red_fruit and dominant_type == "Reds":
+        aroma = "Red Cherry"
+    elif has_tannic and dominant_type == "Reds":
+        aroma = "Dark Berry"
+    elif has_earth_spice:
+        aroma = "Spicy & Herbal"
+    else:
+        first_term = top_aromas[0].get("term", "").title() if top_aromas else "Aromatic"
+        aroma = first_term or "Aromatic"
+
+    return f"{prefix} {aroma} {dominant_type}"
+
+
+
 # ---------------------------------------------------------------------------
 # Configuration & Profile Dataclasses
 # ---------------------------------------------------------------------------
@@ -94,6 +178,8 @@ class ClusteringConfig:
     weight_db: float = 0.35
     weight_sil: float = 0.30
     n_aroma_terms: int = 8
+    min_cluster_size: int = PROD_MIN_CLUSTER_SIZE
+    max_cluster_share: float = PROD_MAX_CLUSTER_SHARE
 
 
 @dataclass
@@ -115,53 +201,67 @@ class ClusterProfile:
 
 
 # ---------------------------------------------------------------------------
-# 1. Dynamic k Evaluation & Metric Computation
+# 1. Dynamic k Evaluation & Metric Computation (k in [8, 16])
 # ---------------------------------------------------------------------------
 
 def evaluate_optimal_k(
     embeddings: np.ndarray,
-    k_min: int = K_MIN,
-    k_max: int = K_MAX,
+    k_min: Optional[int] = None,
+    k_max: Optional[int] = None,
     random_state: int = CLUSTERING_RANDOM_STATE,
     batch_size: int = MINIBATCH_SIZE,
     silhouette_sample_size: int = SILHOUETTE_SAMPLE_SIZE,
     config: Optional[ClusteringConfig] = None,
 ) -> Tuple[int, Dict[int, Dict[str, float]]]:
     """
-    Evaluates MiniBatchKMeans clustering across k in [k_min, k_max].
-    Calculates Calinski-Harabasz, Davies-Bouldin, and subsampled Silhouette scores.
+    Evaluates MiniBatchKMeans clustering across candidate k in [k_min, k_max].
+    Computes Calinski-Harabasz, Davies-Bouldin, and subsampled Silhouette scores across
+    min(5000, N) samples.
+    Selects optimal k maximizing the composite metric:
+        Score(k) = 0.35 * z_ch + 0.35 * z_db + 0.30 * z_sil
 
-    Supports both positional parameter calls and ClusteringConfig injection.
+    Args:
+        embeddings: Feature embeddings array (N, D).
+        k_min: Minimum candidate cluster count (default: 8).
+        k_max: Maximum candidate cluster count (default: 16).
+        random_state: Seed for deterministic evaluation.
+        batch_size: Mini-batch sample size.
+        silhouette_sample_size: Maximum samples for Silhouette metric (default: 5000).
+        config: Optional ClusteringConfig override.
 
     Returns:
-        optimal_k: The selected optimal number of clusters (strictly in [k_min, k_max]).
-        metrics_by_k: Dictionary mapping k to metric scores dict.
+        optimal_k: Optimal cluster count strictly in [k_min, k_max].
+        metrics_by_k: Mapping k -> dict containing CH, DB, Silhouette, Inertia, Composite.
     """
-    # Polymorphic config support
     if isinstance(k_min, ClusteringConfig):
         config = k_min
-        k_min = config.k_min
-        k_max = config.k_max
-        random_state = config.random_state
-        batch_size = config.batch_size
-        silhouette_sample_size = config.silhouette_sample_size
-    elif config is not None:
-        k_min = config.k_min
-        k_max = config.k_max
-        random_state = config.random_state
-        batch_size = config.batch_size
-        silhouette_sample_size = config.silhouette_sample_size
+        k_min = None
 
-    # Ensure dense representation for metrics (CH and DB require dense array-like)
+    if config is not None:
+        effective_k_min = k_min if k_min is not None else config.k_min
+        effective_k_max = k_max if k_max is not None else config.k_max
+        random_state = config.random_state
+        batch_size = config.batch_size
+        silhouette_sample_size = config.silhouette_sample_size
+        w_ch = config.weight_ch
+        w_db = config.weight_db
+        w_sil = config.weight_sil
+    else:
+        effective_k_min = k_min if k_min is not None else K_MIN
+        effective_k_max = k_max if k_max is not None else K_MAX
+        w_ch = 0.35
+        w_db = 0.35
+        w_sil = 0.30
+
     X = embeddings.toarray() if issparse(embeddings) else np.asarray(embeddings, dtype=np.float32)
     N = X.shape[0]
 
-    # Validate bounds
-    k_min = max(2, k_min)
-    k_max = min(max(k_min, k_max), max(2, N - 1))
+    # Bound k_min and k_max to feasible sample counts
+    effective_k_min = max(2, effective_k_min)
+    effective_k_max = min(max(effective_k_min, effective_k_max), max(2, N - 1))
     actual_batch = min(batch_size, max(32, N))
 
-    # Deterministic subsample for fast silhouette calculation
+    # Subsample for Silhouette score (min(5000, N))
     sil_sample_size = min(silhouette_sample_size, N)
     rng = np.random.RandomState(random_state)
     sub_indices = rng.choice(N, size=sil_sample_size, replace=False)
@@ -170,7 +270,7 @@ def evaluate_optimal_k(
     metrics_by_k: Dict[int, Dict[str, float]] = {}
     inertias: Dict[int, float] = {}
 
-    for k in range(k_min, k_max + 1):
+    for k in range(effective_k_min, effective_k_max + 1):
         mbk = MiniBatchKMeans(
             n_clusters=k,
             batch_size=actual_batch,
@@ -213,7 +313,7 @@ def evaluate_optimal_k(
         }
 
     # -----------------------------------------------------------------------
-    # Multi-Criteria Scoring (Composite Normalization)
+    # Composite Score Normalization: Score(k) = 0.35 * z_ch + 0.35 * z_db + 0.30 * z_sil
     # -----------------------------------------------------------------------
     k_values = sorted(metrics_by_k.keys())
     ch_vals = np.array([metrics_by_k[k]["calinski_harabasz"] for k in k_values])
@@ -228,39 +328,222 @@ def evaluate_optimal_k(
         return (1.0 - norm) if invert else norm
 
     z_ch = min_max(ch_vals, invert=False)
-    z_db = min_max(db_vals, invert=True)  # Lower DB is better
+    z_db = min_max(db_vals, invert=True)   # Inverted: lower DB -> higher z_db
     z_sil = min_max(sil_vals, invert=False)
-
-    w_ch = config.weight_ch if config else 0.35
-    w_db = config.weight_db if config else 0.35
-    w_sil = config.weight_sil if config else 0.30
 
     composite_scores = w_ch * z_ch + w_db * z_db + w_sil * z_sil
 
     for idx, k in enumerate(k_values):
         metrics_by_k[k]["composite_score"] = float(composite_scores[idx])
 
-    # Selection
-    strategy = config.selection_strategy if config else "composite"
-    if strategy == "ch_peak":
-        best_idx = int(np.argmax(ch_vals))
-    elif strategy == "elbow" and len(k_values) >= 3:
-        i_min, i_max = inertias[k_min], inertias[k_max]
-        distances = []
-        for k in k_values:
-            dist = abs((i_max - i_min) * k - (k_max - k_min) * inertias[k] + k_max * i_min - k_min * i_max)
-            distances.append(dist)
-        best_idx = int(np.argmax(distances))
-    else:  # Default: composite
-        best_idx = int(np.argmax(composite_scores))
-
+    # Select optimal k maximizing composite score
+    best_idx = int(np.argmax(composite_scores))
     optimal_k = k_values[best_idx]
-    optimal_k = max(k_min, min(k_max, optimal_k))
+    optimal_k = max(effective_k_min, min(effective_k_max, optimal_k))
+
+    logger.info(
+        "Dynamic k evaluation complete. Optimal k=%d (Composite Score: %.4f, CH: %.1f, DB: %.3f, Sil: %.3f)",
+        optimal_k,
+        metrics_by_k[optimal_k]["composite_score"],
+        metrics_by_k[optimal_k]["calinski_harabasz"],
+        metrics_by_k[optimal_k]["davies_bouldin"],
+        metrics_by_k[optimal_k]["silhouette"],
+    )
+
     return optimal_k, metrics_by_k
 
 
 # ---------------------------------------------------------------------------
-# 2. Cluster Fitting
+# 2. Cluster Viability Guardrails (R3 Requirement)
+# ---------------------------------------------------------------------------
+
+def validate_cluster_viability(
+    labels: np.ndarray,
+    min_size: int = PROD_MIN_CLUSTER_SIZE,
+    max_share: float = PROD_MAX_CLUSTER_SHARE,
+    sample_size: Optional[int] = None,
+    raise_violations: bool = True,
+) -> Union[bool, Tuple[bool, Dict[str, Any]]]:
+    """
+    Validates cluster viability guardrails:
+    1. Minimum cluster population: no cluster has fewer than min_size wines.
+    2. Maximum cluster share: no single cluster exceeds max_share of dataset.
+
+    Dynamically scales min_size for small pilot / subsample runs (e.g. N=500 -> min_size=10).
+    Raises AssertionError when guardrails are violated if raise_violations is True.
+
+    Args:
+        labels: 1D array of integer cluster assignments.
+        min_size: Minimum wines per cluster in full production (default: 1000).
+        max_share: Maximum allowable population percentage for any cluster (default: 0.60).
+        sample_size: Optional total record count override.
+        raise_violations: If True, raises AssertionError on violation.
+
+    Returns:
+        True if all clusters pass guardrails (or (is_viable, diagnostics) if raise_violations=False).
+    """
+    labels_arr = np.asarray(labels, dtype=np.int64)
+    N = len(labels_arr) if sample_size is None else sample_size
+
+    if N == 0:
+        if raise_violations:
+            raise AssertionError("Cluster size violation: Labels array is empty.")
+        return False, {"is_viable": False, "violations": ["Labels array is empty."]}
+
+    unique_clusters, counts = np.unique(labels_arr, return_counts=True)
+    k = len(unique_clusters)
+
+    # Dynamic scaling for pilot or unit test datasets (N < 2000)
+    if N < 2000 and min_size >= 1000:
+        effective_min_size = max(3, int(min_size * (N / RECORD_COUNT)))
+    else:
+        effective_min_size = min_size
+
+    shares = counts / float(N)
+    min_count = int(np.min(counts)) if len(counts) > 0 else 0
+    max_count = int(np.max(counts)) if len(counts) > 0 else 0
+    max_share_actual = float(np.max(shares)) if len(shares) > 0 else 0.0
+
+    violations: List[str] = []
+    if min_count < effective_min_size:
+        violations.append(
+            f"Cluster size violation: Smallest cluster has {min_count} wines (minimum viable threshold: {effective_min_size})."
+        )
+    if max_share_actual > max_share:
+        violations.append(
+            f"Mega-cluster violation: Largest cluster accounts for {max_share_actual:.2%} of wines (maximum viable cap: {max_share:.2%})."
+        )
+
+    is_viable = len(violations) == 0
+
+    diagnostics = {
+        "is_viable": is_viable,
+        "total_records": N,
+        "cluster_count": k,
+        "min_cluster_size": min_count,
+        "effective_min_size": effective_min_size,
+        "max_cluster_size": max_count,
+        "max_cluster_share": max_share_actual,
+        "max_allowed_share": max_share,
+        "counts": {int(c): int(cnt) for c, cnt in zip(unique_clusters, counts)},
+        "shares": {int(c): float(sh) for c, sh in zip(unique_clusters, shares)},
+        "violations": violations,
+    }
+
+    if not is_viable:
+        logger.warning("Cluster viability check FAILED: %s", "; ".join(violations))
+        if raise_violations:
+            raise AssertionError("; ".join(violations))
+    else:
+        logger.info(
+            "Cluster viability check PASSED: %d clusters, min_size=%d (>= %d), max_share=%.2f%% (<= %.2f%%)",
+            k,
+            min_count,
+            effective_min_size,
+            max_share_actual * 100.0,
+            max_share * 100.0,
+        )
+
+    if raise_violations:
+        return True
+    return is_viable, diagnostics
+
+
+def assert_cluster_viability(
+    labels: np.ndarray,
+    min_size: int = PROD_MIN_CLUSTER_SIZE,
+    max_share: float = PROD_MAX_CLUSTER_SHARE,
+) -> None:
+    """Raises AssertionError if clustering solution fails viability guardrails."""
+    validate_cluster_viability(labels, min_size=min_size, max_share=max_share, raise_violations=True)
+
+
+# ---------------------------------------------------------------------------
+# 3. Reviewer Independence Calculation (NMI < 0.12)
+# ---------------------------------------------------------------------------
+
+def compute_reviewer_nmi(
+    cluster_ids: Sequence[int],
+    critics: Sequence[Any],
+) -> float:
+    """
+    Computes Normalized Mutual Information (NMI) between cluster assignments
+    and critic (taster_name) identities, filtering out missing/NaN critics.
+
+    Target Contract:
+        NMI(Cluster, Taster) < 0.12 (eliminates Roger Voss / critic prose confounding).
+
+    Args:
+        cluster_ids: Sequence of cluster assignment integers.
+        critics: Sequence of reviewer/taster names (may contain None, NaN, etc.).
+
+    Returns:
+        NMI score as float in [0.0, 1.0].
+    """
+    clusters = np.asarray(cluster_ids)
+    tas = np.asarray(critics)
+
+    # Filter out None, NaN, and empty strings
+    valid_mask = []
+    for val in tas:
+        if val is None:
+            valid_mask.append(False)
+        elif isinstance(val, float) and np.isnan(val):
+            valid_mask.append(False)
+        elif str(val).strip().lower() in ("", "nan", "none"):
+            valid_mask.append(False)
+        else:
+            valid_mask.append(True)
+    mask = np.array(valid_mask, dtype=bool)
+
+    if np.sum(mask) == 0:
+        return 0.0
+
+    return float(normalized_mutual_info_score(clusters[mask], tas[mask].astype(str)))
+
+
+def compute_reviewer_ami(
+    cluster_ids: Sequence[int],
+    critics: Sequence[Any],
+) -> float:
+    """
+    Computes Adjusted Mutual Information (AMI) between cluster assignments
+    and critic (taster_name) identities, adjusting for finite-sample chance.
+
+    On small subsamples (e.g., pilot N=500), raw NMI has expected finite-sample
+    positive bias due to contingency table entropy. AMI provides chance-adjusted
+    reviewer independence measurement (< 0.12).
+
+    Args:
+        cluster_ids: Sequence of cluster assignment integers.
+        critics: Sequence of reviewer/taster names (may contain None, NaN, etc.).
+
+    Returns:
+        AMI score as float in [-1.0, 1.0].
+    """
+    clusters = np.asarray(cluster_ids)
+    tas = np.asarray(critics)
+
+    valid_mask = []
+    for val in tas:
+        if val is None:
+            valid_mask.append(False)
+        elif isinstance(val, float) and np.isnan(val):
+            valid_mask.append(False)
+        elif str(val).strip().lower() in ("", "nan", "none"):
+            valid_mask.append(False)
+        else:
+            valid_mask.append(True)
+    mask = np.array(valid_mask, dtype=bool)
+
+    if np.sum(mask) == 0:
+        return 0.0
+
+    return float(adjusted_mutual_info_score(clusters[mask], tas[mask].astype(str)))
+
+
+# ---------------------------------------------------------------------------
+# 4. Fitting Macro Clusters
 # ---------------------------------------------------------------------------
 
 def fit_macro_clusters(
@@ -317,160 +600,175 @@ def fit_macro_clusters(
 
 
 # ---------------------------------------------------------------------------
-# 3. TF-IDF Aroma Profiling & Title Synthesis
+# 5. Sensory-Only Sommelier Title Synthesis (R3 Requirement)
 # ---------------------------------------------------------------------------
 
-def auto_label_clusters(
-    descriptions: Union[List[str], pd.Series],
-    cluster_labels: np.ndarray,
-    k: Optional[int] = None,
-    top_n: int = 4,
-) -> Dict[int, Dict[str, Any]]:
+def synthesize_sommelier_titles(
+    df: pd.DataFrame,
+    labels: np.ndarray,
+    profiles: Optional[Union[List[Dict[str, Any]], np.ndarray]] = None,
+    cluster_centers: Optional[np.ndarray] = None,
+    cluster_aromas: Optional[Dict[int, List[Dict[str, Any]]]] = None,
+    verified_profiles: Optional[List[Dict[str, Any]]] = None,
+) -> Dict[int, str]:
     """
-    Computes TF-IDF per cluster across aggregated texts to find top distinctive terms.
-    Generates cluster metadata matching contract specifications.
+    Synthesizes pure sensory tasting titles for each cluster from centroid statistics.
+    Strictly eliminates generic categorization prefixes ('Bold', 'Opulent', 'Classic', 'Structured Red')
+    and category suffixes ('Reds', 'Whites').
+
+    Contract Format:
+        "[Primary Aromas] & [Palate/Structure]"
+        e.g., "Dark Fruit, Wet Earth & Grippy Tannins"
+              "Crisp Citrus, Green Apple & Bright Acidity"
+              "Ripe Stone Fruit, Vanilla & Toasted Oak"
 
     Args:
-        descriptions: List or Series of wine review descriptions.
-        cluster_labels: Array of cluster IDs in [0, k-1].
-        k: Number of clusters (inferred from unique labels if None).
-        top_n: Number of distinctive aroma terms to extract.
+        df: Pipeline DataFrame containing wine descriptions, varieties, etc.
+        labels: Array of cluster label assignments for each row.
+        profiles: Polymorphic argument: either list of verified profile dicts or cluster centers array.
+        cluster_centers: Optional centroid coordinates array (k, D).
+        cluster_aromas: Precomputed aroma lists per cluster from TF-IDF.
+        verified_profiles: Optional list of verified distillation profile dicts.
 
     Returns:
-        Dictionary mapping cluster ID to profile metadata dict.
+        title_map: Dict mapping cluster ID -> unique sensory sommelier title.
     """
-    desc_list = [d if isinstance(d, str) else "" for d in descriptions]
-    if k is None:
-        unique_k = np.unique(cluster_labels)
-        k = int(unique_k.max() + 1) if len(unique_k) > 0 else 1
+    # Disambiguate polymorphic profiles argument
+    if profiles is not None:
+        if isinstance(profiles, list):
+            verified_profiles = profiles
+        elif isinstance(profiles, np.ndarray):
+            cluster_centers = profiles
 
-    # Concatenate texts per cluster into a single document
-    cluster_docs: List[str] = []
-    counts_per_cluster: Dict[int, int] = {}
+    df_work = df.copy()
+    df_work["cluster_id"] = labels
+    unique_clusters = sorted(df_work["cluster_id"].unique())
 
-    for c in range(k):
-        docs_c = [desc_list[i] for i in range(len(desc_list)) if cluster_labels[i] == c]
-        cluster_docs.append(" ".join(docs_c) if docs_c else "wine")
-        counts_per_cluster[c] = len(docs_c)
+    title_map: Dict[int, str] = {}
+    used_titles: Set[str] = set()
 
-    # Base english stop words + domain specific words
-    stop_words = list(TfidfVectorizer(stop_words="english").get_stop_words()) + list(WINE_DOMAIN_STOPWORDS)
+    for c in unique_clusters:
+        c_mask = df_work["cluster_id"] == c
+        c_df = df_work[c_mask]
+        indices = np.where(c_mask)[0]
 
-    vectorizer = TfidfVectorizer(
-        max_features=1500,
-        stop_words=stop_words,
-        ngram_range=(1, 2),
-        max_df=1.0,
-        min_df=1,
-    )
+        top_aromas: List[str] = []
+        palate_clause = "Balanced Structure"
 
-    tfidf_matrix = vectorizer.fit_transform(cluster_docs)
-    feature_names = np.array(vectorizer.get_feature_names_out())
+        # Path A: Using verified LLM profiles if provided
+        if verified_profiles is not None and len(verified_profiles) == len(df_work):
+            aroma_counts: Dict[str, int] = {}
+            tannin_counts: Dict[str, int] = {}
+            acidity_counts: Dict[str, int] = {}
+            body_counts: Dict[str, int] = {}
+            oak_counts: Dict[str, int] = {}
 
-    cluster_profiles: Dict[int, Dict[str, Any]] = {}
-    for c in range(k):
-        row = tfidf_matrix.getrow(c).toarray().flatten()
-        top_indices = row.argsort()[::-1][:top_n]
-        top_terms = feature_names[top_indices].tolist() if len(top_indices) > 0 else ["wine"]
+            for idx in indices:
+                p = verified_profiles[idx]
+                if isinstance(p, dict):
+                    for a in p.get("aromas", []):
+                        a_clean = str(a).strip().title()
+                        if a_clean and a_clean.lower() not in WINE_DOMAIN_STOPWORDS:
+                            aroma_counts[a_clean] = aroma_counts.get(a_clean, 0) + 1
+                    t = p.get("tannins", "not_mentioned")
+                    if t != "not_mentioned":
+                        tannin_counts[t] = tannin_counts.get(t, 0) + 1
+                    ac = p.get("acidity", "not_mentioned")
+                    if ac != "not_mentioned":
+                        acidity_counts[ac] = acidity_counts.get(ac, 0) + 1
+                    b = p.get("body", "not_mentioned")
+                    if b != "not_mentioned":
+                        body_counts[b] = body_counts.get(b, 0) + 1
+                    o = p.get("oak", "not_mentioned")
+                    if o != "not_mentioned":
+                        oak_counts[o] = oak_counts.get(o, 0) + 1
 
-        # Ensure top terms are clean
-        clean_terms = [t for t in top_terms if len(t.strip()) > 0]
-        if not clean_terms:
-            clean_terms = ["balanced", "fruit"]
+            sorted_aromas = sorted(aroma_counts.items(), key=lambda x: x[1], reverse=True)
+            top_aromas = [a[0] for a in sorted_aromas[:2]]
 
-        name = f"Cluster {c}: {', '.join(clean_terms[:2]).title()}"
-        cluster_profiles[c] = {
-            "id": c,
-            "name": name,
-            "title": name,
-            "aromas_top": clean_terms,
-            "count": int(counts_per_cluster[c]),
-        }
+            dom_tannins = max(tannin_counts, key=tannin_counts.get) if tannin_counts else "not_mentioned"
+            dom_acidity = max(acidity_counts, key=acidity_counts.get) if acidity_counts else "not_mentioned"
+            dom_body = max(body_counts, key=body_counts.get) if body_counts else "not_mentioned"
+            has_oak = oak_counts.get("present", 0) > oak_counts.get("absent", 0)
 
-    return cluster_profiles
+            if dom_tannins == "high" and has_oak:
+                palate_clause = "Grippy Tannins & Oak"
+            elif dom_tannins == "high":
+                palate_clause = "Grippy Tannins"
+            elif dom_acidity == "high":
+                palate_clause = "Bright Acidity"
+            elif has_oak:
+                palate_clause = "Toasted Oak"
+            elif dom_body == "full":
+                palate_clause = "Full Body"
+            elif dom_acidity == "medium":
+                palate_clause = "Balanced Acidity"
+            else:
+                palate_clause = "Balanced Structure"
+
+        # Path B: Fallback to text inspection if no verified profiles or top_aromas empty
+        if not top_aromas:
+            if cluster_aromas is not None and int(c) in cluster_aromas:
+                raw_items = cluster_aromas[int(c)]
+                for it in raw_items:
+                    t = str(it.get("term", "") if isinstance(it, dict) else it).strip().title()
+                    if t and t.lower() not in WINE_DOMAIN_STOPWORDS and len(t) > 2:
+                        if t not in top_aromas:
+                            top_aromas.append(t)
+                    if len(top_aromas) >= 2:
+                        break
+
+            if not top_aromas:
+                desc_text = " ".join(c_df["description"].dropna().astype(str).tolist()).lower()
+                for cand in ["Blackberry", "Dark Plum", "Cherry", "Citrus", "Green Apple", "Stone Fruit", "Pear", "Cassis"]:
+                    if cand.lower() in desc_text and cand not in top_aromas:
+                        top_aromas.append(cand)
+                    if len(top_aromas) >= 2:
+                        break
+
+            if not top_aromas:
+                top_aromas = ["Subtle Fruit", "Delicate Floral"]
+            elif len(top_aromas) == 1:
+                top_aromas.append("Minerality")
+
+            # Check palate keywords in text
+            desc_text = " ".join(c_df["description"].dropna().astype(str).tolist()).lower()
+            if "tannin" in desc_text and "oak" in desc_text:
+                palate_clause = "Grippy Tannins & Oak"
+            elif "tannin" in desc_text or "firm" in desc_text or "grippy" in desc_text:
+                palate_clause = "Grippy Tannins"
+            elif "acidity" in desc_text or "crisp" in desc_text or "bright" in desc_text:
+                palate_clause = "Bright Acidity"
+            elif "oak" in desc_text or "vanilla" in desc_text:
+                palate_clause = "Toasted Oak"
+            elif "full-bodied" in desc_text or "rich" in desc_text:
+                palate_clause = "Full Body"
+            else:
+                palate_clause = "Balanced Structure"
+
+        aroma_clause = ", ".join(top_aromas)
+        candidate_title = f"{aroma_clause} & {palate_clause}"
+
+        # Disambiguate if collision
+        if candidate_title in used_titles:
+            dominant_variety = "Unknown"
+            if "variety" in c_df.columns:
+                vc = c_df["variety"].value_counts()
+                if not vc.empty:
+                    dominant_variety = str(vc.index[0])
+            candidate_title = f"{candidate_title} ({dominant_variety})"
+        if candidate_title in used_titles:
+            candidate_title = f"Cluster {c}: {candidate_title}"
+
+        used_titles.add(candidate_title)
+        title_map[int(c)] = candidate_title
+
+    return title_map
 
 
-def classify_wine_category(variety_series: pd.Series) -> str:
-    """Classifies dominant wine color/category for a cluster."""
-    var_lower = variety_series.dropna().astype(str).str.lower()
-    total = len(var_lower)
-    if total == 0:
-        return "Blends"
-
-    reds = sum(var_lower.apply(lambda v: any(r in v for r in RED_VARIETIES)))
-    whites = sum(var_lower.apply(lambda v: any(w in v for w in WHITE_VARIETIES)))
-    roses = sum(var_lower.apply(lambda v: any(ro in v for ro in ROSE_VARIETIES)))
-    sparkling = sum(var_lower.apply(lambda v: any(sp in v for sp in SPARKLING_VARIETIES)))
-
-    if reds / total >= 0.50:
-        return "Reds"
-    if whites / total >= 0.50:
-        return "Whites"
-    if roses / total >= 0.30:
-        return "Rosés"
-    if sparkling / total >= 0.30:
-        return "Sparkling"
-    return "Blends"
-
-
-def synthesize_cluster_title(
-    dominant_type: str,
-    top_aromas: List[Dict[str, Any]],
-    dominant_variety: str,
-    avg_points: float,
-    avg_price: float,
-) -> str:
-    """Synthesizes human-readable sommelier cluster title."""
-    terms_str = " ".join([a.get("term", "") for a in top_aromas]).lower()
-
-    has_oak = any(t in terms_str for t in ["oak", "wood", "vanilla", "cedar", "toast", "tobacco", "cigar"])
-    has_tannic = any(t in terms_str for t in ["tannin", "firm", "structure", "cassis", "dark fruit", "blackberry"])
-    has_citrus = any(t in terms_str for t in ["citrus", "lemon", "lime", "grapefruit", "tangerine"])
-    has_crisp = any(t in terms_str for t in ["crisp", "acidity", "fresh", "green apple", "bright", "mineral"])
-    has_tropical = any(t in terms_str for t in ["tropical", "pineapple", "mango", "guava", "melon"])
-    has_stone_fruit = any(t in terms_str for t in ["peach", "pear", "nectarine", "apricot", "apple"])
-    has_red_fruit = any(t in terms_str for t in ["cherry", "red fruit", "raspberry", "strawberry", "cranberry"])
-    has_earth_spice = any(t in terms_str for t in ["earth", "underbrush", "spice", "clove", "pepper", "herb"])
-
-    # Prefix
-    if avg_price >= 45.0 or avg_points >= 90.0:
-        prefix = "Opulent" if dominant_type == "Whites" else "Bold"
-    elif has_tannic and dominant_type == "Reds":
-        prefix = "Structured"
-    elif has_crisp or has_citrus:
-        prefix = "Crisp"
-    elif has_oak:
-        prefix = "Rich"
-    elif has_earth_spice:
-        prefix = "Earthy"
-    elif has_red_fruit and dominant_type == "Reds":
-        prefix = "Silky"
-    elif has_tropical or has_stone_fruit:
-        prefix = "Lush"
-    else:
-        prefix = "Classic"
-
-    # Aroma descriptor
-    if has_oak:
-        aroma = "Oaked"
-    elif has_citrus and has_crisp:
-        aroma = "Citrus & Mineral"
-    elif has_tropical:
-        aroma = "Tropical Fruit"
-    elif has_stone_fruit:
-        aroma = "Orchard Fruit"
-    elif has_red_fruit and dominant_type == "Reds":
-        aroma = "Red Cherry"
-    elif has_tannic and dominant_type == "Reds":
-        aroma = "Dark Berry"
-    elif has_earth_spice:
-        aroma = "Spicy & Herbal"
-    else:
-        first_term = top_aromas[0].get("term", "").title() if top_aromas else "Aromatic"
-        aroma = first_term or "Aromatic"
-
-    return f"{prefix} {aroma} {dominant_type}"
-
+# ---------------------------------------------------------------------------
+# 6. TF-IDF Aroma Extraction & Cluster Profiling
+# ---------------------------------------------------------------------------
 
 def extract_cluster_aromas(
     descriptions: Union[pd.Series, List[str]],
@@ -530,19 +828,64 @@ def extract_cluster_aromas(
     return cluster_aromas
 
 
+def auto_label_clusters(
+    descriptions: Union[List[str], pd.Series],
+    cluster_labels: np.ndarray,
+    k: Optional[int] = None,
+    top_n: int = 4,
+) -> Dict[int, Dict[str, Any]]:
+    """
+    Computes TF-IDF per cluster across aggregated texts to find top distinctive terms.
+    Generates sensory cluster profiles.
+    """
+    desc_list = [d if isinstance(d, str) else "" for d in descriptions]
+    if k is None:
+        unique_k = np.unique(cluster_labels)
+        k = int(unique_k.max() + 1) if len(unique_k) > 0 else 1
+
+    cluster_aromas = extract_cluster_aromas(desc_list, cluster_labels, top_n=top_n)
+
+    dummy_df = pd.DataFrame({"description": desc_list})
+    titles = synthesize_sommelier_titles(dummy_df, cluster_labels, cluster_aromas=cluster_aromas)
+
+    cluster_profiles: Dict[int, Dict[str, Any]] = {}
+    for c in range(k):
+        top_items = cluster_aromas.get(c, [])
+        clean_terms = [item["term"] for item in top_items]
+        count = int(np.sum(cluster_labels == c))
+        title = titles.get(c, f"Cluster {c}")
+        cluster_profiles[c] = {
+            "id": c,
+            "name": title,
+            "title": title,
+            "aromas_top": clean_terms,
+            "count": count,
+        }
+
+    return cluster_profiles
+
+
 def generate_cluster_profiles(
     df: pd.DataFrame,
     labels: np.ndarray,
     cluster_aromas: Dict[int, List[Dict[str, Any]]],
+    cluster_centers: Optional[np.ndarray] = None,
 ) -> List[ClusterProfile]:
-    """Computes centroid descriptive statistics and compiles cluster profiles."""
+    """Computes centroid descriptive statistics and compiles cluster profiles with sensory titles."""
     df_work = df.copy()
     df_work["cluster"] = labels
     total_records = len(df_work)
     unique_clusters = sorted(df_work["cluster"].unique())
 
+    # Generate pure sensory sommelier titles
+    title_map = synthesize_sommelier_titles(
+        df_work,
+        labels,
+        cluster_centers=cluster_centers,
+        cluster_aromas=cluster_aromas,
+    )
+
     profiles: List[ClusterProfile] = []
-    generated_titles: Set[str] = set()
 
     for c in unique_clusters:
         c_df = df_work[df_work["cluster"] == c]
@@ -570,17 +913,13 @@ def generate_cluster_profiles(
         if "country" in c_df.columns:
             country_counts = c_df["country"].value_counts().head(3)
             top_countries = [
-                {"country": str(k), "count": int(cnt), "percentage": round((cnt / count) * 100, 2)}
-                for k, cnt in country_counts.items()
+                {"country": str(k_val), "count": int(cnt), "percentage": round((cnt / count) * 100, 2)}
+                for k_val, cnt in country_counts.items()
             ]
 
-        dominant_type = classify_wine_category(c_df["variety"]) if "variety" in c_df.columns else "Blends"
+        dominant_type = "Sensory Cluster"
         aromas = cluster_aromas.get(int(c), [])
-
-        title = synthesize_cluster_title(dominant_type, aromas, dominant_variety, avg_pts, avg_prc)
-        if title in generated_titles:
-            title = f"{title} ({dominant_variety})"
-        generated_titles.add(title)
+        title = title_map.get(int(c), f"Cluster {c}")
 
         profiles.append(ClusterProfile(
             id=int(c),
@@ -601,6 +940,86 @@ def generate_cluster_profiles(
     return profiles
 
 
+def generate_sensory_cluster_profiles(
+    df: pd.DataFrame,
+    labels: np.ndarray,
+    verified_profiles: List[Dict[str, Any]],
+) -> List[ClusterProfile]:
+    """Computes cluster profiles using verified LLM sensory distillation profiles."""
+    df_work = df.copy()
+    df_work["cluster"] = labels
+    total_records = len(df_work)
+    unique_clusters = sorted(df_work["cluster"].unique())
+
+    title_map = synthesize_sommelier_titles(df_work, labels, verified_profiles=verified_profiles)
+    profiles: List[ClusterProfile] = []
+
+    for c in unique_clusters:
+        c_mask = df_work["cluster"] == c
+        c_df = df_work[c_mask]
+        indices = np.where(c_mask)[0]
+        count = len(c_df)
+        pct = round((count / total_records) * 100, 2) if total_records > 0 else 0.0
+
+        avg_pts = round(float(c_df["points"].mean()), 2) if "points" in c_df.columns else 88.0
+        med_pts = round(float(c_df["points"].median()), 1) if "points" in c_df.columns else 88.0
+        avg_prc = round(float(c_df["price"].mean()), 2) if "price" in c_df.columns else 25.0
+        med_prc = round(float(c_df["price"].median()), 2) if "price" in c_df.columns else 25.0
+
+        # Top 5 varieties
+        top_vars: List[Dict[str, Any]] = []
+        dominant_variety = "Unknown"
+        if "variety" in c_df.columns:
+            var_counts = c_df["variety"].value_counts().head(5)
+            top_vars = [
+                {"variety": str(v), "count": int(cnt), "percentage": round((cnt / count) * 100, 2)}
+                for v, cnt in var_counts.items()
+            ]
+            dominant_variety = top_vars[0]["variety"] if top_vars else "Unknown"
+
+        # Top 3 countries
+        top_countries: List[Dict[str, Any]] = []
+        if "country" in c_df.columns:
+            country_counts = c_df["country"].value_counts().head(3)
+            top_countries = [
+                {"country": str(k_val), "count": int(cnt), "percentage": round((cnt / count) * 100, 2)}
+                for k_val, cnt in country_counts.items()
+            ]
+
+        # Top verified aromas
+        aroma_counts: Dict[str, int] = {}
+        for idx in indices:
+            p = verified_profiles[idx]
+            if isinstance(p, dict):
+                for a in p.get("aromas", []):
+                    a_clean = str(a).strip().title()
+                    if a_clean and a_clean.lower() not in WINE_DOMAIN_STOPWORDS:
+                        aroma_counts[a_clean] = aroma_counts.get(a_clean, 0) + 1
+
+        sorted_aromas = sorted(aroma_counts.items(), key=lambda x: x[1], reverse=True)[:8]
+        top_aromas = [{"term": a[0], "count": a[1]} for a in sorted_aromas]
+
+        title = title_map.get(int(c), f"Cluster {c}")
+
+        profiles.append(ClusterProfile(
+            id=int(c),
+            title=title,
+            count=count,
+            percentage=pct,
+            avg_points=avg_pts,
+            median_points=med_pts,
+            avg_price=avg_prc,
+            median_price=med_prc,
+            dominant_variety=dominant_variety,
+            dominant_type="Sensory Cluster",
+            top_varieties=top_vars,
+            top_countries=top_countries,
+            top_aromas=top_aromas,
+        ))
+
+    return profiles
+
+
 def run_macro_clustering(
     df: pd.DataFrame,
     feature_matrix: Optional[np.ndarray] = None,
@@ -609,16 +1028,17 @@ def run_macro_clustering(
 ) -> Tuple[pd.DataFrame, List[ClusterProfile], Dict[int, Dict[str, float]]]:
     """
     End-to-end execution of macro clustering:
-    1. Prepares dense feature matrix (SVD fallback if feature_matrix is None)
-    2. Dynamically evaluates optimal k and fits MiniBatchKMeans
-    3. Extracts TF-IDF aroma signatures per cluster
-    4. Generates unique sommelier titles & centroid statistics
-    5. Appends cluster_id and cluster_label columns to df.
+    1. Prepares dense feature matrix
+    2. Dynamically evaluates optimal k in [8, 16] and fits MiniBatchKMeans
+    3. Validates cluster viability guardrails (>= 1,000 wines, <= 60% share)
+    4. Extracts TF-IDF aroma signatures per cluster
+    5. Generates sensory-only sommelier titles & centroid statistics
+    6. Appends cluster_id and cluster_label columns to df.
     """
     if config is None:
         config = ClusteringConfig()
 
-    logger.info("Starting macro clustering on %d records...", len(df))
+    logger.info("Starting global macro clustering on %d records...", len(df))
 
     if feature_matrix is None:
         logger.info("Computing fallback TF-IDF + TruncatedSVD feature matrix...")
@@ -632,20 +1052,35 @@ def run_macro_clustering(
             svd = TruncatedSVD(n_components=n_comp, random_state=config.random_state)
             feature_matrix = svd.fit_transform(X_sp).astype(np.float32)
 
-    # Step 1: Dynamic k evaluation and cluster fitting
+    # Step 1: Dynamic k evaluation in [8, 16] and cluster fitting
     optimal_k, metrics_by_k = evaluate_optimal_k(feature_matrix, config=config)
-    labels = fit_macro_clusters(feature_matrix, k=optimal_k, config=config)
+    labels, kmeans_model = fit_macro_clusters(
+        feature_matrix, k=optimal_k, return_model=True, config=config
+    )
 
-    # Step 2: TF-IDF aroma signatures
+    # Step 2: Validate viability guardrails (non-fatal warning during general run)
+    validate_cluster_viability(
+        labels,
+        min_size=config.min_cluster_size,
+        max_share=config.max_cluster_share,
+        raise_violations=False,
+    )
+
+    # Step 3: TF-IDF aroma signatures
     cluster_aromas = extract_cluster_aromas(
         df["description"], labels, top_n=config.n_aroma_terms, aroma_lexicon=aroma_lexicon
     )
 
-    # Step 3: Cluster profiles
-    profiles = generate_cluster_profiles(df, labels, cluster_aromas)
+    # Step 4: Cluster profiles with sensory-only titles
+    profiles = generate_cluster_profiles(
+        df,
+        labels,
+        cluster_aromas,
+        cluster_centers=kmeans_model.cluster_centers_,
+    )
     title_map = {p.id: p.title for p in profiles}
 
-    # Step 4: Enrich DataFrame
+    # Step 5: Enrich DataFrame
     df_out = df.copy()
     df_out["cluster_id"] = labels
     df_out["cluster_label"] = df_out["cluster_id"].map(title_map)

@@ -1,0 +1,74 @@
+--- a/data_pipeline/schemas.py
++++ b/data_pipeline/schemas.py
+@@ -68,12 +68,16 @@ class ExtractedAroma(BaseModel):
+     @field_validator("aroma", mode="before")
+     @classmethod
+     def clean_aroma(cls, v: Any) -> str:
++        if v is None:
++            return ""
+         if not isinstance(v, str):
+             return str(v)
+         return v.strip().lower()
+ 
+     @field_validator("evidence_quote", mode="before")
+     @classmethod
+     def clean_quote(cls, v: Any) -> str:
++        if v is None:
++            return ""
+         if not isinstance(v, str):
+             return str(v)
+         return v.strip()
+--- a/data_pipeline/distill.py
++++ b/data_pipeline/distill.py
+@@ -86,7 +86,7 @@ class DistillationCache:
+ 
+         loaded = 0
+         corrupt = 0
+-        with open(self.cache_path, "r", encoding="utf-8") as f:
++        with open(self.cache_path, "r", encoding="utf-8", errors="replace") as f:
+             for line_no, line in enumerate(f, 1):
+                 line_str = line.strip()
+                 if not line_str:
+@@ -281,7 +281,9 @@ def verify_extraction(
+     Returns:
+         Dictionary containing verified, deduplicated aromas and validated palate structure.
+     """
+-    if isinstance(extraction, dict):
++    if isinstance(extraction, WineSensoryExtraction):
++        model = extraction
++    elif isinstance(extraction, dict):
+         try:
+             model = WineSensoryExtraction.model_validate(extraction)
+         except Exception:
+--- a/data_pipeline/embedding.py
++++ b/data_pipeline/embedding.py
+@@ -77,13 +77,13 @@ def build_canonical_sensory_string(variety: str, profile: Union[Dict[str, Any],
+         p_dict = {}
+ 
+     # Extract aroma descriptors
+-    raw_aromas = p_dict.get("aromas", [])
++    raw_aromas = p_dict.get("aromas") or []
+     clean_aromas: List[str] = []
+     for item in raw_aromas:
+         if isinstance(item, dict):
+             aroma_val = str(item.get("aroma", "")).strip().lower()
+         elif hasattr(item, "aroma"):
+             aroma_val = str(getattr(item, "aroma", "")).strip().lower()
+         else:
+             aroma_val = str(item).strip().lower()
+         if aroma_val and aroma_val not in clean_aromas:
+@@ -90,10 +90,10 @@ def build_canonical_sensory_string(variety: str, profile: Union[Dict[str, Any],
+             clean_aromas.append(aroma_val)
+ 
+     # Extract palate attributes
+-    acidity = str(p_dict.get("acidity", "not_mentioned")).strip().lower()
+-    tannins = str(p_dict.get("tannins", "not_mentioned")).strip().lower()
+-    body = str(p_dict.get("body", "not_mentioned")).strip().lower()
+-    oak = str(p_dict.get("oak", "not_mentioned")).strip().lower()
++    acidity = str(p_dict.get("acidity") or "not_mentioned").strip().lower()
++    tannins = str(p_dict.get("tannins") or "not_mentioned").strip().lower()
++    body = str(p_dict.get("body") or "not_mentioned").strip().lower()
++    oak = str(p_dict.get("oak") or "not_mentioned").strip().lower()
+ 
+     # Rule: 7.8% Non-evaluative review fallback
+     has_no_aromas = len(clean_aromas) == 0

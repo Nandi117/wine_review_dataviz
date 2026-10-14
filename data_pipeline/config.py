@@ -31,15 +31,20 @@ RECORD_COUNT = 129971
 DEFAULT_PRICE_FALLBACK = 25.0
 
 # ---------------------------------------------------------------------------
-# Clustering & ML Defaults
+# Clustering & ML Defaults (Gen 6 Upgraded Sensory Pipeline)
 # ---------------------------------------------------------------------------
 K_MIN = 8
-K_MAX = 20
+K_MAX = 16  # Gen 6 dynamic range: strictly [8, 16]
 CLUSTERING_RANDOM_STATE = 42
 MINIBATCH_SIZE = 4096
 MINIBATCH_MAX_ITER = 100
 MINIBATCH_N_INIT = 3
 SILHOUETTE_SAMPLE_SIZE = 5000
+
+# Viability Guardrails
+PROD_MIN_CLUSTER_SIZE = 1000
+PROD_MAX_CLUSTER_SHARE = 0.60
+PILOT_MIN_CLUSTER_SIZE = 10
 
 # ---------------------------------------------------------------------------
 # Schema Columns

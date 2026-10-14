@@ -1,26 +1,21 @@
-# Project: Wine Review 3D WebGL Data Visualization Dashboard
+# Project: Wine Review 3D WebGL Data Visualization Dashboard (Gen 6 Upgraded Sensory ML Pipeline)
 
 ## Architecture
-- **Data Pipeline**: Python 3.13 (`data_pipeline/`), ingesting `data/raw/winemag-data-130k-v2.csv` (129,971 records).
-  - NLP Aroma Lexicon matching using UC Davis Sommelier Aroma Wheel bi-grams.
-  - Semantic dense vector embeddings (384D / fast SVD).
-  - Dynamic macro clustering evaluation ($k \in [8, 20]$) using Silhouette / Calinski-Harabasz / Davies-Bouldin metrics; TF-IDF cluster labeling.
-  - 3D intra-cluster UMAP micro coordinates normalized within unit sphere $\|r\| \le 1.0$.
-  - Precomputed top-5 nearest neighbor sensory twin graph via Cosine similarity.
-  - Zero-parse 4-byte aligned binary buffer serialization (`public/wine_data.bin`, 5.45 MB) and companion metadata (`public/wine_meta.json`).
+- **Upgraded Data Pipeline**: Python 3.13 (`data_pipeline/`), ingesting `data/raw/winemag-data-130k-v2.csv` (129,971 records).
+  - **R1: Grounded LLM Sensory Distillation**: Local Ollama (`llama3:8b`), greedy decoding ($T=0.0$), Pydantic schemas (`ExtractedAroma`, `WineSensoryExtraction`), deterministic Python quote validation (`assert quote.lower() in review.lower()`), SQLite/JSONL cache, varietal fallback.
+  - **R2: Canonical Projection & Bi-Encoder Embeddings**: Canonical reviewer-neutral string builder (`Varietal: {variety}. Aromas: {aromas_str}. Palate: {structure_str}.`), dense vector embeddings with `BAAI/bge-small-en-v1.5` (strictly 384D), L2 normalization onto unit cosine hypersphere.
+  - **R3: Single-Pass Global Organic Clustering**: Clustering on 384D manifold without artificial caps or tier walls; dynamic $k \in [8, 16]$ discovery via composite metric ($0.35 CH + 0.35 DB + 0.30 Sil$); viability guardrails ($\ge 1,000$ wines, $\le 60\%$ max share); sensory-only sommelier titles from centroid profiles.
+  - **R4: Intra-Cluster 3D Topography & Nearest Neighbors**: Local 3D UMAP micro coordinates per cluster centered at $(0,0,0)$ within $\|r\|_2 \le 0.95$; PyNNDescent cosine $(N, 5)$ `uint32` nearest neighbors with strictly 0 self-loops.
+  - **R5: Zero-Parse Binary Serialization & Metadata**: 64-byte header, 4-byte aligned columnar layouts, exact byte size invariant $64 + 44N = 5,718,788$ bytes for $N=129,971$ (and 22,064 bytes for pilot $N=500$); companion `wine_meta.json` with verified aroma tags, structure, and sensory cluster titles.
 - **Frontend**: Vite + React 19 + TypeScript (`frontend/`), React Three Fiber (R3F), Drei, `three-mesh-bvh`, Tailwind CSS, `shadcn/ui`.
-  - Web Worker binary streaming loader with zero-copy Transferable ArrayBuffer.
-  - Single `THREE.InstancedMesh` rendering 130,000 instances at 60 FPS in 1 draw call.
-  - Inverted cone ("grape bunch") geometry layout via Generalized Fibonacci Conical Spiral.
-  - Cluster boundary Fresnel spheres and selective emissive bloom on 92+ point wines.
-  - Sub-millisecond CPU raycasting via two-phase cluster bounding sphere + `three-mesh-bvh`.
-  - Outward-arched 3D Quadratic Bezier splines connecting hovered nodes to 5 neighbor twins.
-  - GPU vertex shader uniform filtering for 0ms CPU latency on price/score sliders.
-  - Floating `shadcn/ui` control HUD with sliders, region/variety selectors, and wine details drawer.
+  - Web Worker zero-copy ArrayBuffer loader loading $5,718,788$-byte binary in $< 50\text{ ms}$.
+  - Single `THREE.InstancedMesh` rendering 130,000 instances dynamically adapted to $k^*$ clusters along Fibonacci Conical Spiral.
+  - Sub-millisecond CPU raycasting via `three-mesh-bvh` rendering 3D Quadratic Bezier splines to top-5 sensory twins.
+  - Floating `shadcn/ui` control HUD with sliders, region selector, `ClusterDetailsDrawer` (radar chart), and `WineDetailsDrawer` (verified aromas & budget dupes).
 - **Testing & Verification**:
-  - Python automated contract/shape test suite (`pytest tests/`).
-  - Frontend typecheck and build validation (`tsc -b && vite build`).
-  - Headless/visual verification (canvas mount without errors, interactive controls).
+  - Python automated pytest suite: binary contract, 4-byte alignment, 0 self-loops, cluster viability, reviewer independence $NMI(\text{Cluster}, \text{Taster}) < 0.12$, 100% exact substring quote match.
+  - Frontend typecheck and build validation (`npm run build` with 0 errors).
+  - Visual agent-as-judge inspection of running R3F application at `http://localhost:5173/`.
 
 ## Code Layout
 ```
@@ -31,15 +26,21 @@ c:\wine_review_dataviz\
 ├── data_pipeline\
 │   ├── __init__.py
 │   ├── config.py
-│   ├── ingest.py
-│   ├── lexicon.py
-│   ├── clustering.py
-│   ├── embedding.py
-│   ├── umap_model.py
-│   ├── neighbors.py
-│   ├── export_bin.py
-│   └── main.py
+│   ├── schemas.py                 # Pydantic schemas (ExtractedAroma, WineSensoryExtraction)
+│   ├── distill.py                 # Grounded LLM distillation, Ollama API, quote validation, cache
+│   ├── ingest.py                  # Raw CSV loading, price imputation, data cleaning
+│   ├── lexicon.py                 # Classical aroma wheel fallback lexicon
+│   ├── embedding.py               # Canonical prompt builder, BAAI/bge-small-en-v1.5 embedding
+│   ├── clustering.py              # Dynamic k in [8, 16], composite score, viability guardrails, sensory titles
+│   ├── umap_model.py              # Intra-cluster 3D UMAP, ||r|| <= 0.95 unit sphere
+│   ├── neighbors.py               # PyNNDescent cosine (N, 5) uint32, 0 self-loops
+│   ├── export_bin.py              # 64-byte header, 4-byte aligned columnar buffer, wine_meta.json
+│   ├── main.py                    # Master CLI orchestrator with LLM distillation flags
+│   └── cache\
+│       └── distill_cache.jsonl    # Resumable distillation cache
 ├── tests\
+│   ├── test_schemas_and_distill.py # New: Pydantic schemas, Ollama client, quote verification
+│   ├── test_sensory_pipeline.py    # New: Canonical builder, NMI reviewer independence, viability
 │   ├── test_ingest.py
 │   ├── test_lexicon.py
 │   ├── test_clustering.py
@@ -48,31 +49,12 @@ c:\wine_review_dataviz\
 │   └── test_binary_contract.py
 ├── frontend\
 │   ├── public\
-│   │   ├── wine_data.bin
+│   │   ├── wine_data.bin          # 5,718,788 bytes
 │   │   └── wine_meta.json
 │   ├── src\
-│   │   ├── components\
-│   │   │   ├── canvas\
-│   │   │   │   ├── WineScene.tsx
-│   │   │   │   ├── InstancedWines.tsx
-│   │   │   │   ├── ClusterSpheres.tsx
-│   │   │   │   └── NeighborSplines.tsx
-│   │   │   ├── overlay\
-│   │   │   │   ├── ControlHUD.tsx
-│   │   │   │   ├── FilterSliders.tsx
-│   │   │   │   ├── RegionSelector.tsx
-│   │   │   │   └── WineDetailsDrawer.tsx
-│   │   │   └── ui\
-│   │   ├── workers\
-│   │   │   └── binaryLoader.worker.ts
-│   │   ├── math\
-│   │   │   ├── conicalLayout.ts
-│   │   │   └── bezierSpline.ts
-│   │   ├── types\
-│   │   │   └── wine.ts
-│   │   ├── App.tsx
-│   │   └── main.tsx
 │   └── package.json
+└── docs\
+    └── FINAL_ARCHITECTURE_IMPLEMENTATION_PLAN.md
 ```
 
 ## Feature Inventory
@@ -99,47 +81,52 @@ c:\wine_review_dataviz\
 | 19 | Sensory Twin & Budget Dupe Drawer | Slide-out drawer displaying wine notes, aroma tags, and cheaper sensory twins | M4 | Survey |
 | 20 | Automated Pipeline Contract Tests | Comprehensive `pytest` suite for schema, byte alignment, and data shapes | E2E & M5 | Survey |
 | 21 | TypeScript & Vite E2E Verification | Automated build verification (`npm run build`) and visual agent-as-judge check | E2E & M5 | Survey |
+| 22 | Grounded Pydantic Sensory Schemas | Pydantic models `ExtractedAroma`, `WineSensoryExtraction` with strict enums | G6-M1 | Gen 6 Survey |
+| 23 | Local Ollama Batch Distillation | `llama3:8b` extraction via HTTP API with greedy decoding ($T=0.0$) and JSON format | G6-M1 | Gen 6 Survey |
+| 24 | Deterministic Quote Verification | Python validation `assert quote.lower() in review.lower()` guaranteeing 0% hallucination | G6-M1 | Gen 6 Survey |
+| 25 | Resumable SQLite/JSONL Cache | Checkpointed cache (`data_pipeline/cache/distill_cache.jsonl`) with review hash key | G6-M1 | Gen 6 Survey |
+| 26 | Varietal Baseline Fallback | Fallback for non-evaluative/aroma-less reviews (~7.8%) to generic varietal style | G6-M1 | Gen 6 Survey |
+| 27 | Canonical Sensory String Builder | Standardized prompt template `Varietal: ... Aromas: ... Palate: ...` stripping critic prose | G6-M1 | Gen 6 Survey |
+| 28 | Bi-Encoder 384D Embeddings & L2 Norm | `BAAI/bge-small-en-v1.5` embeddings, strictly 384D, normalized to $\|E\|_2 = 1.0$ | G6-M1 | Gen 6 Survey |
+| 29 | Single-Pass Global Organic Clustering | Single global pass on 384D manifold without artificial caps or tier walls | G6-M2 | Gen 6 Survey |
+| 30 | Dynamic $k \in [8, 16]$ Discovery | Composite scoring: $0.35 CH + 0.35 DB + 0.30 Sil$ (5,000 samples) | G6-M1 | Gen 6 Survey |
+| 31 | Cluster Viability Guardrails | Enforce $\min(N_c) \ge 1,000$ wines and $\max(N_c / N) \le 60.0\%$ | G6-M2 | Gen 6 Survey |
+| 32 | Sensory-Only Sommelier Titles | Titles synthesized from centroid tasting profiles without generic style tags | G6-M1 | Gen 6 Survey |
+| 33 | Intra-Cluster 3D UMAP & PyNNDescent | 3D micro coordinates ($\|r\| \le 0.95$) and $(N, 5)$ uint32 neighbors with 0 self-loops | G6-M2 | Gen 6 Survey |
+| 34 | Binary & Metadata Serialization | Exact size $64 + 44N = 5,718,788$ bytes, 4-byte aligned, sensory `wine_meta.json` | G6-M2 | Gen 6 Survey |
+| 35 | Stage 1 Pilot Validation (500 samples) | End-to-end execution on 500 samples validating speed, quotes, and binary export | G6-M1 | Gen 6 Survey |
+| 36 | Stage 2 Full Dataset Execution | 129,971 records offline execution with checkpoint resume and binary emission | G6-M2 | Gen 6 Survey |
+| 37 | Automated Sensory Verification Suite | Pytest suite: 100% quote match, NMI $< 0.12$, viability, 0 self-loops | G6-M3 | Gen 6 Survey |
+| 38 | Frontend Integration & Visual Verification | Vite dev server mount, dynamic conical spiral, Bezier splines, 0 console errors | G6-M3 | Gen 6 Survey |
 
 ## Milestones
 | # | Name | Scope | Dependencies | Status |
 |---|------|-------|-------------|--------|
-| M1 | Python Data Pipeline Core | Features 1-4: Ingestion, aroma lexicon bi-grams, dynamic $k$ clustering, TF-IDF auto-labeling | None | DONE |
-| M2 | Embedding, UMAP, Neighbors & Binary Export | Features 5-9: Dense embeddings, 3D UMAP unit spheres, top-5 neighbors, 4-byte aligned `.bin` + metadata JSON | M1 | DONE |
-| M3 | WebGL R3F Core Engine & Conical InstancedMesh | Features 10-14: Worker `.bin` loader, single InstancedMesh (130k nodes), conical layout, Fresnel spheres, bloom | M2 | DONE |
-| M4 | Raycasting, 3D Bezier Splines & UI Overlay | Features 15-19: `three-mesh-bvh` raycast, outward Bezier splines, GPU shader filtering, shadcn/ui controls & drawer | M3 | DONE |
-| M5 | E2E Integration, Verification & Hardening | Features 20-21: 100% pass of E2E test suite (Tiers 1-4) + adversarial coverage hardening (Tier 5) | M1-M4, TEST_READY | DONE |
+| G6-M1 | Stage 1 Pilot Validation & Pipeline Core | Features 22-28, 30, 32, 35: Install dependencies (`pydantic`, `sentence-transformers`), implement `schemas.py`, `distill.py`, `embedding.py`, `clustering.py` ($k \in [8, 16]$), CLI flags, and execute 500-sample pilot | None | DONE |
+| G6-M2 | Full Dataset Pipeline Execution | Features 29, 31, 33, 34, 36: Full offline run for 129,971 records, global organic clustering, UMAP, PyNNDescent, binary export ($5,718,788$ bytes) and metadata export | G6-M1 | DONE |
+| G6-M3 | Comprehensive E2E Testing & Visual Verification | Features 37, 38: Pytest sensory invariants (quote match 100%, NMI $< 0.12$, viability $\ge 1000$ and $\le 60\%$, 0 self-loops), `npm run build`, and visual verification | G6-M2 | DONE |
 
 ## Interface Contracts
 
-### Python Pipeline Export ↔ Frontend Binary Loader
-- Binary file: `public/wine_data.bin` (or `data/wine_data.bin` copied to `frontend/public/wine_data.bin`).
-- Header: Fixed 64 bytes, little-endian:
-  - `0x00` (uint32): Magic `0x454E4957` (`WINE`)
-  - `0x04` (uint32): Version `1`
-  - `0x08` (uint32): Record count $N$ (e.g. 129,971)
-  - `0x0C` (uint32): Cluster count $k$ (dynamic, e.g. 14)
-  - `0x10` (uint32): Neighbors count `5`
-  - `0x14` (uint32): Flags `0`
-  - `0x18` (uint32): Offset positions (`64`)
-  - `0x1C` (uint32): Offset scores (`64 + 12*N`)
-  - `0x20` (uint32): Offset prices (`64 + 16*N`)
-  - `0x24` (uint32): Offset cluster IDs (`64 + 20*N`)
-  - `0x28` (uint32): Offset region IDs (`64 + 22*N`)
-  - `0x2C` (uint32): Offset neighbor indices (`64 + 24*N`)
-  - `0x30..0x3F`: Reserved 16 bytes (zeroes)
-- All section byte offsets are strictly divisible by 4 (4-byte aligned).
-- Neighbors array MUST be `Uint32Array` (20 bytes per record) because $N = 129,971 > 65,535$.
-- Total file size: exactly $64 + 44N$ bytes.
+### Grounded Distillation ↔ Canonical Embedding
+- Distillation output: `WineSensoryExtraction`
+  - `aromas`: `List[ExtractedAroma]` with verified `evidence_quote`
+  - `acidity`, `tannins`, `body`: `"low" | "medium" | "high" | "not_mentioned"`
+  - `oak`: `"present" | "absent" | "not_mentioned"`
+- Canonical prompt string:
+  - If empty aromas and body `"not_mentioned"`: `"Wine style: {variety}. Profile: balanced everyday wine with neutral fruit."`
+  - Else: `"Varietal: {variety}. Aromas: {aromas_str}. Palate: {structure_str}."`
+- Embedding vector: `(N, 384)` float32 array, L2-normalized: $\|E_i\|_2 = 1.0$.
 
-### Conical Geometry Contract
-- Parameters: $H = 200.0, R_{\text{top}} = 85.0, R_{\text{bottom}} = 12.0$.
-- Spiral: $t_c = (c + 0.5) / k, Y_c = -H/2 + t_c \cdot H, R_c = R_{\text{bottom}} + t_c^{0.85} \cdot (R_{\text{top}} - R_{\text{bottom}}), \theta_c = c \cdot 137.5077^\circ$.
-- Macro cluster center: $\vec{C}_c = (R_c \cos\theta_c, Y_c, R_c \sin\theta_c)$.
-- Wine node world position: $\vec{P}_i = \vec{C}_{\text{cluster}(i)} + 24.0 \cdot \vec{U}_i$.
+### Dynamic Clustering ↔ Binary Export & Metadata
+- Candidate $k \in [8, 16]$ evaluated with composite metric:
+  $\text{Score}(k) = 0.35 \cdot \tilde{z}_{CH}(k) + 0.35 \cdot \tilde{z}_{DB}(k) + 0.30 \cdot \tilde{z}_{Sil}(k)$
+- Guardrails: $\min(N_c) \ge 1,000$, $\max(N_c / N) \le 60.0\%$.
+- Header cluster count: $k^* \in [8, 16]$.
 
-### Bezier Spline Contract
-- For hovered node $\vec{P}_i$ and neighbor $\vec{P}_m$:
-  - Midpoint $\vec{M} = (\vec{P}_i + \vec{P}_m) / 2$.
-  - Outward radial unit vector in XZ plane: $\hat{r} = (M_x, 0, M_z) / \sqrt{M_x^2 + M_z^2 + \epsilon}$.
-  - Control point: $\vec{CP} = \vec{M} + 18.0 \cdot \hat{r}$.
-  - Spline curve: `QuadraticBezierCurve3(P_i, CP, P_m)`.
+### Binary Layout Contract
+- Exact size: $64 + 44N$ bytes ($5,718,788$ bytes for $N=129,971$; $22,064$ bytes for $N=500$).
+- Header: 64 bytes, Magic `0x454E4957`, Version `1`.
+- Columnar sections: Positions (Float32Array[3N]), Scores (Float32Array[N]), Prices (Float32Array[N]), Clusters (Uint16Array[N]), Regions (Uint16Array[N]), Neighbors (Uint32Array[5N]).
+- Section offsets strictly 4-byte aligned.
+- Neighbors: uint32, strictly 0 self-loops ($n_{i,m} \ne i$), strictly distinct.
