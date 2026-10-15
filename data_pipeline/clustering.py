@@ -670,16 +670,24 @@ def synthesize_sommelier_titles(
                         a_clean = str(a).strip().title()
                         if a_clean and a_clean.lower() not in WINE_DOMAIN_STOPWORDS:
                             aroma_counts[a_clean] = aroma_counts.get(a_clean, 0) + 1
-                    t = p.get("tannins", "not_mentioned")
+                    def _safe_str(val: Any) -> str:
+                        if isinstance(val, dict):
+                            val = val.get("value", val.get("level", "not_mentioned"))
+                        if val is None or not isinstance(val, (str, int, float)):
+                            return "not_mentioned"
+                        s = str(val).lower().strip()
+                        return s if s else "not_mentioned"
+
+                    t = _safe_str(p.get("tannins"))
                     if t != "not_mentioned":
                         tannin_counts[t] = tannin_counts.get(t, 0) + 1
-                    ac = p.get("acidity", "not_mentioned")
+                    ac = _safe_str(p.get("acidity"))
                     if ac != "not_mentioned":
                         acidity_counts[ac] = acidity_counts.get(ac, 0) + 1
-                    b = p.get("body", "not_mentioned")
+                    b = _safe_str(p.get("body"))
                     if b != "not_mentioned":
                         body_counts[b] = body_counts.get(b, 0) + 1
-                    o = p.get("oak", "not_mentioned")
+                    o = _safe_str(p.get("oak"))
                     if o != "not_mentioned":
                         oak_counts[o] = oak_counts.get(o, 0) + 1
 

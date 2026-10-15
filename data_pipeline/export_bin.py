@@ -300,7 +300,20 @@ def export_binary_file(
     if atomic:
         temp_path = dest_path.with_suffix(".bin.tmp")
         temp_path.write_bytes(payload)
-        temp_path.replace(dest_path)
+        try:
+            temp_path.replace(dest_path)
+        except OSError:
+            import time
+            time.sleep(0.5)
+            try:
+                temp_path.replace(dest_path)
+            except OSError:
+                dest_path.write_bytes(payload)
+                if temp_path.exists():
+                    try:
+                        temp_path.unlink()
+                    except OSError:
+                        pass
     else:
         dest_path.write_bytes(payload)
 
@@ -484,7 +497,20 @@ def export_companion_metadata_json(
     if atomic:
         temp_path = dest_path.with_suffix(".json.tmp")
         temp_path.write_bytes(json_bytes)
-        temp_path.replace(dest_path)
+        try:
+            temp_path.replace(dest_path)
+        except OSError:
+            import time
+            time.sleep(0.5)
+            try:
+                temp_path.replace(dest_path)
+            except OSError:
+                dest_path.write_bytes(json_bytes)
+                if temp_path.exists():
+                    try:
+                        temp_path.unlink()
+                    except OSError:
+                        pass
     else:
         dest_path.write_bytes(json_bytes)
 

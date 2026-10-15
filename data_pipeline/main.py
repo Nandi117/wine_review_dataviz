@@ -176,22 +176,30 @@ def run_pipeline(
     from data_pipeline.embedding import compute_dense_embeddings
 
     t0 = time.time()
-    if use_llm_distill:
-        embeddings = compute_dense_embeddings(
-            texts=canonical_texts,
-            embedding_dim=384,
-            use_sentence_transformers=True,
-            model_name="BAAI/bge-small-en-v1.5",
-            random_state=random_state,
-        )
+    emb_cache_path = PROJECT_ROOT / "data_pipeline" / "cache" / "bge_embeddings_384d.npy"
+    if not sample_size and emb_cache_path.exists():
+        logger.info("Found precomputed embeddings cache at %s, loading...", emb_cache_path)
+        embeddings = np.load(emb_cache_path)
     else:
-        embeddings = compute_dense_embeddings(
-            texts=canonical_texts,
-            aroma_matrix=aroma_sp if 'aroma_sp' in locals() else None,
-            embedding_dim=384,
-            random_state=random_state,
-            n_iter=2,
-        )
+        if use_llm_distill:
+            embeddings = compute_dense_embeddings(
+                texts=canonical_texts,
+                embedding_dim=384,
+                use_sentence_transformers=True,
+                model_name="BAAI/bge-small-en-v1.5",
+                random_state=random_state,
+            )
+        else:
+            embeddings = compute_dense_embeddings(
+                texts=canonical_texts,
+                aroma_matrix=aroma_sp if 'aroma_sp' in locals() else None,
+                embedding_dim=384,
+                random_state=random_state,
+                n_iter=2,
+            )
+        if not sample_size:
+            np.save(emb_cache_path, embeddings)
+            logger.info("Saved embeddings cache to %s", emb_cache_path)
 
     mean_norm = float(np.mean(np.linalg.norm(embeddings, axis=1)))
     logger.info(

@@ -530,7 +530,7 @@ class TestAdversarialCanonicalSensoryString:
 
         for v in varieties:
             for p in empty_profiles:
-                s = build_canonical_sensory_string(v, p)
+                s = build_canonical_sensory_string(v, p, include_variety=True)
                 expected = f"Wine style: {v}. Profile: balanced everyday wine with neutral fruit."
                 assert s == expected, f"Expected '{expected}', got '{s}'"
 
@@ -544,7 +544,7 @@ class TestAdversarialCanonicalSensoryString:
         # Degenerate varieties that must map to 'Unknown'
         degenerate_varieties = ["", "   ", None, "nan", "NaN", "None", "unknown", "UNKNOWN"]
         for dv in degenerate_varieties:
-            s = build_canonical_sensory_string(dv, profile)
+            s = build_canonical_sensory_string(dv, profile, include_variety=True)
             assert s.startswith("Varietal: Unknown."), f"Expected 'Varietal: Unknown.', got '{s}'"
 
         # Unicode varieties
@@ -558,7 +558,7 @@ class TestAdversarialCanonicalSensoryString:
             "Xinomavro",
         ]
         for uv in unicode_varieties:
-            s = build_canonical_sensory_string(uv, profile)
+            s = build_canonical_sensory_string(uv, profile, include_variety=True)
             assert s.startswith(f"Varietal: {uv}."), f"Failed for unicode variety {uv}: {s}"
 
     def test_partial_attributes_and_missing_keys(self):
@@ -568,22 +568,22 @@ class TestAdversarialCanonicalSensoryString:
         """
         # 1. Profile with only acidity (no aromas, no body, no tannins, no oak)
         p1 = {"acidity": "high"}
-        s1 = build_canonical_sensory_string("Riesling", p1)
+        s1 = build_canonical_sensory_string("Riesling", p1, include_variety=True)
         assert s1 == "Varietal: Riesling. Aromas: subtle fruit. Palate: high acidity."
 
         # 2. Profile with only aromas (no palate structure)
         p2 = {"aromas": ["blackberry", "cassis"]}
-        s2 = build_canonical_sensory_string("Cabernet", p2)
+        s2 = build_canonical_sensory_string("Cabernet", p2, include_variety=True)
         assert s2 == "Varietal: Cabernet. Aromas: blackberry, cassis. Palate: balanced structure."
 
         # 3. Profile with only oak
         p3 = {"oak": "present"}
-        s3 = build_canonical_sensory_string("Chardonnay", p3)
+        s3 = build_canonical_sensory_string("Chardonnay", p3, include_variety=True)
         assert s3 == "Varietal: Chardonnay. Aromas: subtle fruit. Palate: oaked."
 
         # 4. Profile with oak absent
         p4 = {"oak": "absent"}
-        s4 = build_canonical_sensory_string("Chardonnay", p4)
+        s4 = build_canonical_sensory_string("Chardonnay", p4, include_variety=True)
         assert s4 == "Varietal: Chardonnay. Aromas: subtle fruit. Palate: unoaked."
 
     def test_polymorphic_profile_inputs(self):
@@ -597,7 +597,7 @@ class TestAdversarialCanonicalSensoryString:
             acidity="high",
             body="light",
         )
-        s_model = build_canonical_sensory_string("Sauvignon Blanc", model)
+        s_model = build_canonical_sensory_string("Sauvignon Blanc", model, include_variety=True)
         assert s_model == "Varietal: Sauvignon Blanc. Aromas: lemon. Palate: high acidity, light body."
 
         # Raw dict with nested ExtractedAroma objects
@@ -605,7 +605,7 @@ class TestAdversarialCanonicalSensoryString:
             "aromas": [ExtractedAroma(aroma="peach", evidence_quote="peach")],
             "body": "medium",
         }
-        s_dict_obj = build_canonical_sensory_string("Viognier", dict_with_objects)
+        s_dict_obj = build_canonical_sensory_string("Viognier", dict_with_objects, include_variety=True)
         assert s_dict_obj == "Varietal: Viognier. Aromas: peach. Palate: medium body."
 
         # Raw dict with dict aromas
@@ -613,12 +613,12 @@ class TestAdversarialCanonicalSensoryString:
             "aromas": [{"aroma": "pear", "evidence_quote": "pear"}],
             "tannins": "low",
         }
-        s_dict_dict = build_canonical_sensory_string("Pinot Gris", dict_with_dict_aromas)
+        s_dict_dict = build_canonical_sensory_string("Pinot Gris", dict_with_dict_aromas, include_variety=True)
         assert s_dict_dict == "Varietal: Pinot Gris. Aromas: pear. Palate: low tannins."
 
         # Primitives passed as profile (should gracefully trigger varietal fallback)
         for prim in [None, 42, 3.14, True, "invalid string", [1, 2, 3]]:
-            s_prim = build_canonical_sensory_string("Merlot", prim)
+            s_prim = build_canonical_sensory_string("Merlot", prim, include_variety=True)
             assert s_prim == "Wine style: Merlot. Profile: balanced everyday wine with neutral fruit."
 
     def test_none_aromas_key_crash_probe(self):
@@ -626,7 +626,7 @@ class TestAdversarialCanonicalSensoryString:
         AUDIT / CHALLENGE PROBE:
         Tests whether passing {'aromas': None} crashes build_canonical_sensory_string.
         """
-        res = build_canonical_sensory_string("Chardonnay", {"aromas": None})
+        res = build_canonical_sensory_string("Chardonnay", {"aromas": None}, include_variety=True)
         assert isinstance(res, str)
         assert "Chardonnay" in res
 
@@ -655,7 +655,7 @@ class TestAdversarialCanonicalSensoryString:
             varieties[:2], aromas_options, acidities[:2], tannins[:2], bodies[:2], oaks[:2]
         ):
             p = {"aromas": a, "acidity": ac, "tannins": t, "body": b, "oak": o}
-            result = build_canonical_sensory_string(v, p)
+            result = build_canonical_sensory_string(v, p, include_variety=True)
 
             # Invariant 1: Non-empty string
             assert isinstance(result, str) and len(result) > 0
