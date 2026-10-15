@@ -194,7 +194,7 @@ export function raycastTwoPhase(
   raycaster.firstHitOnly = false;
 
   let closestHit: RaycastHitResult | null = null;
-  let closestDistance = Infinity;
+  let bestScore = Infinity;
 
   // Phase 2: Query candidate clusters via three-mesh-bvh PointsBVH
   for (let i = 0; i < candidateEntries.length; i++) {
@@ -202,6 +202,7 @@ export function raycastTwoPhase(
     _tempHits.length = 0;
 
     entry.bvh.raycastObject3D(entry.pointsMesh, raycaster, _tempHits);
+    const posAttr = entry.pointsMesh.geometry.attributes.position;
 
     for (let h = 0; h < _tempHits.length; h++) {
       const hit = _tempHits[h];
@@ -222,8 +223,29 @@ export function raycastTwoPhase(
         filterCriteria
       );
 
-      if (visible && hit.distance < closestDistance) {
-        closestDistance = hit.distance;
+      if (!visible) continue;
+
+      // Compute perpendicular distance from the wine node to the cursor ray centerline
+      let distToRay = hit.distanceToRay;
+      if (distToRay === undefined || isNaN(distToRay)) {
+        const px = posAttr.getX(localIdx);
+        const py = posAttr.getY(localIdx);
+        const pz = posAttr.getZ(localIdx);
+        const pt = new THREE.Vector3(px, py, pz);
+        distToRay = ray.distanceToPoint(pt);
+      }
+
+      // Sticky hover latch: if this wine is already hovered, its visual mesh is scaled 2.8x.
+      // Grant it a priority bonus so the cursor doesn't jitter away while hovering over its expanded sphere.
+      const isCurrentHover = filterCriteria.hoveredId !== null && filterCriteria.hoveredId !== undefined && filterCriteria.hoveredId === globalIdx;
+      const stickyBonus = isCurrentHover ? 0.55 : 1.0;
+
+      // Selection ranking: heavily prioritizes the node closest to the cursor crosshair center.
+      // hit.distance acts only as a subtle tie-breaker for directly overlapping nodes.
+      const score = (distToRay * 100.0 + hit.distance * 0.01) * stickyBonus;
+
+      if (score < bestScore) {
+        bestScore = score;
         closestHit = {
           instanceId: globalIdx,
           distance: hit.distance,
@@ -232,8 +254,8 @@ export function raycastTwoPhase(
       }
     }
 
-    // Early exit if a hit was found in the closest cluster
-    if (closestHit !== null) {
+    // Early exit if a high-precision direct hit was found in the nearest cluster
+    if (closestHit !== null && bestScore < 20.0) {
       break;
     }
   }
@@ -277,8 +299,17 @@ export function attachTwoPhaseRaycaster(
       (criteria.scoreRange && (criteria.scoreRange[0] > 80 || criteria.scoreRange[1] < 100)) ||
       (criteria.priceRange && (criteria.priceRange[0] > 4 || criteria.priceRange[1] < 3300));
 
-    // When filtered, points are sparser and farther apart; expand click radius for effortless selection
-    const activeHitThreshold = isFiltered ? Math.max(nodeRadius * 5.0, 2.5) : nodeRadius * 1.6;
+    const sensitivity = criteria.sensitivity ?? 1.5;
+
+    // Adaptive distance compensation:
+    // When camera is far (e.g. 300 units overview), scale up hit radius so target is comfortably 12-16 screen pixels.
+    // When camera is zoomed close, keep radius snug.
+    const camPos = raycaster.ray.origin;
+    const approxDist = Math.max(25.0, camPos.length());
+    const adaptiveFactor = Math.max(1.0, approxDist / 120.0);
+
+    const baseRadius = isFiltered ? Math.max(nodeRadius * 4.0, 2.0) : nodeRadius * 2.8;
+    const activeHitThreshold = baseRadius * adaptiveFactor * sensitivity;
 
     const hit = raycastTwoPhase(
       raycaster,

@@ -21,6 +21,12 @@ export const App: React.FC = () => {
   const [transitionDuration, setTransitionDuration] = useState<number>(3.0);
   const [autoRotate, setAutoRotate] = useState(true);
 
+  // Visual & Selection Fine-Tuning State (Option B Nebula Cloud)
+  const [cloudOpacity, setCloudOpacity] = useState<number>(0.40);
+  const [glowThreshold, setGlowThreshold] = useState<number>(94.0);
+  const [clickSensitivity, setClickSensitivity] = useState<number>(1.5);
+  const [cloudDepthWrite, setCloudDepthWrite] = useState<boolean>(false);
+
   const handleToggleAutoRotate = useCallback((enabled?: boolean) => {
     setAutoRotate((prev) => (typeof enabled === 'boolean' ? enabled : !prev));
   }, []);
@@ -363,6 +369,10 @@ export const App: React.FC = () => {
         onAutoRotateChange={setAutoRotate}
         layoutMode={layoutMode}
         transitionDuration={transitionDuration}
+        cloudOpacity={cloudOpacity}
+        glowThreshold={glowThreshold}
+        clickSensitivity={clickSensitivity}
+        cloudDepthWrite={cloudDepthWrite}
       />
 
       {/* Floating Glassmorphic Sommelier Control HUD (Feature 17) */}
@@ -383,6 +393,14 @@ export const App: React.FC = () => {
         matchingCount={matchingCount}
         onOpenClusterDrawer={() => setIsClusterDrawerOpen(true)}
         isClusterDrawerOpen={isClusterDrawerOpen}
+        cloudOpacity={cloudOpacity}
+        onCloudOpacityChange={setCloudOpacity}
+        glowThreshold={glowThreshold}
+        onGlowThresholdChange={setGlowThreshold}
+        clickSensitivity={clickSensitivity}
+        onClickSensitivityChange={setClickSensitivity}
+        cloudDepthWrite={cloudDepthWrite}
+        onCloudDepthWriteChange={setCloudDepthWrite}
       />
 
       {/* Slide-out Macro Cluster Breakdown Drawer */}

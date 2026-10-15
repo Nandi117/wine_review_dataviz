@@ -76,6 +76,8 @@ export interface InstanceFilterCriteria {
   selectedAroma?: string | null;
   regionCountryMap?: readonly string[];
   wines?: readonly { variety?: string; aroma_tags?: string[] }[];
+  hoveredId?: number | null;
+  sensitivity?: number;
 }
 
 const DEG_TO_RAD = Math.PI / 180.0;

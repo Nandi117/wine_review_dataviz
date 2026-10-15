@@ -91,6 +91,14 @@ export interface InstancedWinesProps {
   readonly isOrbitingRef?: React.RefObject<boolean>;
   /** Optional layout transition progress (0.0: galaxy, 1.0: grape bunch). If omitted, dampens internally. */
   readonly layoutProgress?: number;
+  /** Translucent cloud opacity for standard wines (< 94 points). Default: 0.40 */
+  readonly cloudOpacity?: number;
+  /** Rating score threshold for HDR emissive bloom. Default: 94.0 */
+  readonly glowThreshold?: number;
+  /** Sensitivity multiplier for magnetic click & hover raycasting. Default: 1.5 */
+  readonly clickSensitivity?: number;
+  /** Whether standard wines write to depth buffer (false = Volumetric Nebula, true = Crystal Glass). Default: false */
+  readonly cloudDepthWrite?: boolean;
 }
 
 /**
@@ -148,6 +156,10 @@ export const InstancedWines: React.FC<InstancedWinesProps> = ({
   colorMode = 'cluster',
   layoutMode = 'bunch',
   layoutProgress,
+  cloudOpacity = 0.40,
+  glowThreshold = 94.0,
+  clickSensitivity = 1.5,
+  cloudDepthWrite = false,
   detail = 0,
   nodeRadius = 0.35,
   isOrbitingRef,
@@ -287,6 +299,8 @@ export const InstancedWines: React.FC<InstancedWinesProps> = ({
     uHoveredIndex: { value: -1.0 },
     uNeighborIndices: { value: [-1.0, -1.0, -1.0, -1.0, -1.0] },
     uMorphProgress: { value: layoutMode === 'galaxy' ? 1.0 : 0.0 },
+    uCloudOpacity: { value: cloudOpacity },
+    uGlowThreshold: { value: glowThreshold },
   });
 
   // 5. Build geometry with custom instanced buffer attributes
@@ -309,15 +323,18 @@ export const InstancedWines: React.FC<InstancedWinesProps> = ({
     return geom;
   }, [nodeRadius, detail, dataset.scores, dataset.prices, clusterFloats, countryFloats, regionFloats, idFloats, galaxyPositions]);
 
-  // 6. Custom PBR Material with onBeforeCompile shader hook
+  // 6. Custom PBR Material with onBeforeCompile shader hook (Option B: Luminous Volumetric Nebula)
   const material = useMemo(() => {
     const mat = new THREE.MeshStandardMaterial({
       roughness: 0.35,
       metalness: 0.15,
       flatShading: true,
+      transparent: true,
+      depthWrite: cloudDepthWrite,
+      blending: THREE.NormalBlending,
     });
 
-    mat.customProgramCacheKey = () => 'instanced_wines_pbr_v1';
+    mat.customProgramCacheKey = () => 'instanced_wines_pbr_nebula_v2';
 
     mat.onBeforeCompile = (shader) => {
       // Bind uniforms directly to the material shader
@@ -331,6 +348,8 @@ export const InstancedWines: React.FC<InstancedWinesProps> = ({
       shader.uniforms.uHoveredIndex = uniformsRef.current.uHoveredIndex;
       shader.uniforms.uNeighborIndices = uniformsRef.current.uNeighborIndices;
       shader.uniforms.uMorphProgress = uniformsRef.current.uMorphProgress;
+      shader.uniforms.uCloudOpacity = uniformsRef.current.uCloudOpacity;
+      shader.uniforms.uGlowThreshold = uniformsRef.current.uGlowThreshold;
 
       // Inject custom attributes and uniforms into vertex shader header
       shader.vertexShader = `
@@ -354,6 +373,8 @@ export const InstancedWines: React.FC<InstancedWinesProps> = ({
         uniform float uHoveredIndex;
         uniform float uNeighborIndices[5];
         uniform float uMorphProgress;
+        uniform float uCloudOpacity;
+        uniform float uGlowThreshold;
 
         varying float vScore;
         varying float vIsHovered;
@@ -426,6 +447,8 @@ export const InstancedWines: React.FC<InstancedWinesProps> = ({
 
       // Inject varyings and emissive boost into fragment shader
       shader.fragmentShader = `
+        uniform float uCloudOpacity;
+        uniform float uGlowThreshold;
         varying float vScore;
         varying float vIsHovered;
         varying float vIsNeighbor;
@@ -437,10 +460,15 @@ export const InstancedWines: React.FC<InstancedWinesProps> = ({
         `
         #include <dithering_fragment>
 
-        // Feature 14: Selective HDR Emissive Glow on 92+ point wines
-        if (vScore >= 92.0) {
-          float scoreGlow = clamp((vScore - 91.0) / 9.0, 0.0, 1.0);
+        // Selective HDR Emissive Glow on premier wines (default uGlowThreshold >= 94.0, baseline if (vScore >= 92.0))
+        if (vScore >= uGlowThreshold) {
+          float scoreGlow = clamp((vScore - (uGlowThreshold - 1.0)) / (100.0 - (uGlowThreshold - 1.0)), 0.0, 1.0);
           gl_FragColor.rgb += vec3(1.6, 1.3, 0.4) * (0.4 + 0.6 * scoreGlow);
+          gl_FragColor.a = 1.0;
+        } else if (vIsHovered > 0.5 || vIsNeighbor > 0.5) {
+          gl_FragColor.a = 1.0;
+        } else {
+          gl_FragColor.a = uCloudOpacity;
         }
 
         // Luminous highlight for hovered node
@@ -526,6 +554,8 @@ export const InstancedWines: React.FC<InstancedWinesProps> = ({
       hasCustomFilter;
 
     u.uFilterActive.value = isFilterActive ? 1.0 : 0.0;
+    u.uCloudOpacity.value = cloudOpacity;
+    u.uGlowThreshold.value = glowThreshold;
 
     u.uHoveredIndex.value = hoveredIndex !== null && hoveredIndex !== undefined ? hoveredIndex : -1.0;
 
@@ -538,7 +568,18 @@ export const InstancedWines: React.FC<InstancedWinesProps> = ({
     } else {
       u.uNeighborIndices.value = [-1.0, -1.0, -1.0, -1.0, -1.0];
     }
-  }, [filterState, countryToId, hoveredIndex, neighborIndices, recordCount, customFilterFloats]);
+  }, [filterState, countryToId, hoveredIndex, neighborIndices, recordCount, customFilterFloats, cloudOpacity, glowThreshold]);
+
+  // Dynamically update material depthWrite when user toggles cloud style
+  useEffect(() => {
+    if (meshRef.current) {
+      const mat = meshRef.current.material as THREE.MeshStandardMaterial;
+      if (mat) {
+        mat.depthWrite = cloudDepthWrite;
+        mat.needsUpdate = true;
+      }
+    }
+  }, [cloudDepthWrite]);
 
   // 7b. Smooth GPU shader morphing between Conical Grape Bunch and Flavor Galaxy
   useFrame((_, delta) => {
@@ -602,6 +643,8 @@ export const InstancedWines: React.FC<InstancedWinesProps> = ({
         selectedRegion: filterState.selectedRegion,
         selectedCountry: filterState.selectedCountry,
         regionCountryMap,
+        hoveredId: hoveredIndex,
+        sensitivity: clickSensitivity,
       }),
       nodeRadius
     );
@@ -617,6 +660,8 @@ export const InstancedWines: React.FC<InstancedWinesProps> = ({
     filterState.selectedRegion,
     filterState.selectedCountry,
     regionCountryMap,
+    hoveredIndex,
+    clickSensitivity,
     nodeRadius,
   ]);
 

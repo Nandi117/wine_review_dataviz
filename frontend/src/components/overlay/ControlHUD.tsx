@@ -22,6 +22,8 @@ import {
   Play,
   Pause,
   Sparkles,
+  Sliders,
+  Cloud,
 } from 'lucide-react';
 import type { WineDataset, FilterState, LayoutMode } from '../../types/wine';
 import { SOMMELIER_PALETTE } from '../canvas/InstancedWines';
@@ -46,6 +48,14 @@ export interface ControlHUDProps {
   onOpenClusterDrawer?: () => void;
   isClusterDrawerOpen?: boolean;
   onClusterSelect?: (clusterId: number | null) => void;
+  cloudOpacity?: number;
+  onCloudOpacityChange?: (opacity: number) => void;
+  glowThreshold?: number;
+  onGlowThresholdChange?: (threshold: number) => void;
+  clickSensitivity?: number;
+  onClickSensitivityChange?: (sensitivity: number) => void;
+  cloudDepthWrite?: boolean;
+  onCloudDepthWriteChange?: (depthWrite: boolean) => void;
   className?: string;
 }
 
@@ -66,6 +76,14 @@ export const ControlHUD: React.FC<ControlHUDProps> = ({
   onOpenClusterDrawer,
   isClusterDrawerOpen = false,
   onClusterSelect,
+  cloudOpacity = 0.40,
+  onCloudOpacityChange,
+  glowThreshold = 94.0,
+  onGlowThresholdChange,
+  clickSensitivity = 1.5,
+  onClickSensitivityChange,
+  cloudDepthWrite = false,
+  onCloudDepthWriteChange,
   className,
 }) => {
   const [isExpanded, setIsExpanded] = useState(true);
@@ -402,6 +420,102 @@ export const ControlHUD: React.FC<ControlHUDProps> = ({
                   {mode}
                 </button>
               ))}
+              </div>
+            </div>
+
+            <div className="border-t border-white/5" />
+
+            {/* Cloud & Selection Fine-Tuning Panel */}
+            <div className="space-y-2.5 rounded-xl bg-[#140c1b]/80 p-2.5 border border-white/5 shadow-inner">
+              <div className="flex items-center justify-between text-[11px] font-semibold text-[#e5c158]">
+                <span className="flex items-center gap-1.5">
+                  <Sliders className="h-3.5 w-3.5" />
+                  <span>Cloud & Selection Tuning</span>
+                </span>
+                <span className="text-[9px] uppercase tracking-wider text-[#a69aa8] font-mono">Live</span>
+              </div>
+
+              {/* 1. Nebula Cloud Opacity */}
+              <div className="space-y-1">
+                <div className="flex items-center justify-between text-[10px] text-[#c0b4c8]">
+                  <span className="flex items-center gap-1">
+                    <Cloud className="h-3 w-3 text-[#d4a373]" />
+                    <span>Cloud Opacity (&lt; 94 pts)</span>
+                  </span>
+                  <span className="font-mono text-[#e5c158] font-medium">{Math.round(cloudOpacity * 100)}%</span>
+                </div>
+                <input
+                  type="range"
+                  min={0.10}
+                  max={1.0}
+                  step={0.05}
+                  value={cloudOpacity}
+                  onChange={(e) => onCloudOpacityChange?.(parseFloat(e.target.value))}
+                  className="h-1.5 w-full cursor-pointer appearance-none rounded-lg bg-[#251833] accent-[#e5c158]"
+                />
+                <div className="flex justify-between text-[8px] text-[#7d7185]">
+                  <span>Translucent Nebula</span>
+                  <span>Solid Opaque</span>
+                </div>
+              </div>
+
+              {/* 2. Glow Score Threshold */}
+              <div className="space-y-1 pt-1.5 border-t border-white/5">
+                <div className="flex items-center justify-between text-[10px] text-[#c0b4c8]">
+                  <span className="flex items-center gap-1">
+                    <Sparkles className="h-3 w-3 text-[#e5c158]" />
+                    <span>Glow Threshold</span>
+                  </span>
+                  <span className="font-mono text-[#e5c158] font-bold">{glowThreshold.toFixed(0)}+ pts</span>
+                </div>
+                <input
+                  type="range"
+                  min={90}
+                  max={98}
+                  step={1}
+                  value={glowThreshold}
+                  onChange={(e) => onGlowThresholdChange?.(parseFloat(e.target.value))}
+                  className="h-1.5 w-full cursor-pointer appearance-none rounded-lg bg-[#251833] accent-[#e5c158]"
+                />
+                <div className="flex justify-between text-[8px] text-[#7d7185]">
+                  <span>90+ (Many)</span>
+                  <span>94+ (Benchmark)</span>
+                  <span>98+ (Cult)</span>
+                </div>
+              </div>
+
+              {/* 3. Click & Hover Hit Sensitivity */}
+              <div className="space-y-1 pt-1.5 border-t border-white/5">
+                <div className="flex items-center justify-between text-[10px] text-[#c0b4c8]">
+                  <span>Selection Snappiness</span>
+                  <span className="font-mono text-[#e5c158] font-medium">{clickSensitivity.toFixed(1)}x</span>
+                </div>
+                <input
+                  type="range"
+                  min={0.8}
+                  max={3.0}
+                  step={0.2}
+                  value={clickSensitivity}
+                  onChange={(e) => onClickSensitivityChange?.(parseFloat(e.target.value))}
+                  className="h-1.5 w-full cursor-pointer appearance-none rounded-lg bg-[#251833] accent-[#e5c158]"
+                />
+                <div className="flex justify-between text-[8px] text-[#7d7185]">
+                  <span>Pinpoint</span>
+                  <span>Snappy (Magnetic)</span>
+                  <span>Wide</span>
+                </div>
+              </div>
+
+              {/* 4. Nebula Style Toggle */}
+              <div className="pt-1.5 border-t border-white/5 flex items-center justify-between text-[10px]">
+                <span className="text-[#c0b4c8]">Cloud Style</span>
+                <button
+                  type="button"
+                  onClick={() => onCloudDepthWriteChange?.(!cloudDepthWrite)}
+                  className="px-2 py-0.5 rounded border border-white/10 text-[9px] font-medium bg-[#1e1329] hover:bg-[#2b1b3b] text-[#e5c158] transition"
+                >
+                  {cloudDepthWrite ? 'Crystal (Depth)' : 'Nebula (Volumetric)'}
+                </button>
               </div>
             </div>
 
