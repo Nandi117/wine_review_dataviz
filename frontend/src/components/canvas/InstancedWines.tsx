@@ -89,6 +89,8 @@ export interface InstancedWinesProps {
   readonly onWorldPositionsReady?: (worldPositions: Float32Array) => void;
   /** Reference to orbit controls active drag state */
   readonly isOrbitingRef?: React.RefObject<boolean>;
+  /** Optional layout transition progress (0.0: galaxy, 1.0: grape bunch). If omitted, dampens internally. */
+  readonly layoutProgress?: number;
 }
 
 /**
@@ -145,6 +147,7 @@ export const InstancedWines: React.FC<InstancedWinesProps> = ({
   neighborIndices = null,
   colorMode = 'cluster',
   layoutMode = 'bunch',
+  layoutProgress,
   detail = 0,
   nodeRadius = 0.35,
   isOrbitingRef,
@@ -501,6 +504,12 @@ export const InstancedWines: React.FC<InstancedWinesProps> = ({
 
   // 7b. Smooth GPU shader morphing between Conical Grape Bunch and Flavor Galaxy
   useFrame((_, delta) => {
+    // If parent provides synchronized layoutProgress (0.0: bunch, 1.0: galaxy), use it directly
+    if (layoutProgress !== undefined && layoutProgress !== null) {
+      uniformsRef.current.uMorphProgress.value = layoutProgress;
+      return;
+    }
+
     const target = layoutMode === 'galaxy' ? 1.0 : 0.0;
     const current = uniformsRef.current.uMorphProgress.value;
     if (Math.abs(current - target) > 0.0005) {

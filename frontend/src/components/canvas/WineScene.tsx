@@ -228,6 +228,38 @@ const ClusterCameraFocus: React.FC<ClusterCameraFocusProps> = ({
 };
 
 /**
+ * Layout Transition Director
+ * Synchronizes layout transition clock (0.0: galaxy, 1.0: grape bunch) across
+ * InstancedWines, GrapeStem, and ClusterSpheres at 60 FPS.
+ */
+interface LayoutTransitionDirectorProps {
+  layoutMode: LayoutMode;
+  onProgressUpdate: (progress: number) => void;
+}
+
+const LayoutTransitionDirector: React.FC<LayoutTransitionDirectorProps> = ({
+  layoutMode,
+  onProgressUpdate,
+}) => {
+  const currentProgress = useRef(layoutMode === 'galaxy' ? 0.0 : 1.0);
+
+  useFrame((_, delta) => {
+    const target = layoutMode === 'galaxy' ? 0.0 : 1.0;
+    const current = currentProgress.current;
+    if (Math.abs(current - target) > 0.0005) {
+      const next = THREE.MathUtils.damp(current, target, 3.8, delta);
+      currentProgress.current = next;
+      onProgressUpdate(next);
+    } else if (current !== target) {
+      currentProgress.current = target;
+      onProgressUpdate(target);
+    }
+  });
+
+  return null;
+};
+
+/**
  * Minimal Loading Indicator inside 3D Canvas
  */
 const SceneLoadingIndicator: React.FC = () => {
@@ -284,6 +316,9 @@ export const WineScene: React.FC<WineSceneProps> = ({
 
   // Store precomputed 3D world positions shared by InstancedWines for NeighborSplines
   const [worldPositions, setWorldPositions] = useState<Float32Array | null>(null);
+
+  // Synchronized 60 FPS layout transition progress (0.0: galaxy, 1.0: grape bunch)
+  const [transitionProgress, setTransitionProgress] = useState<number>(layoutMode === 'galaxy' ? 0.0 : 1.0);
 
   // Active wine record index (hovered takes precedence, then selected)
   const activeWineId = hoveredWineId ?? selectedWineId;
@@ -425,10 +460,19 @@ export const WineScene: React.FC<WineSceneProps> = ({
           initialCameraPosition={initialCameraPosition}
         />
 
+        {/* Synchronized 60 FPS layout transition director (Galaxy <-> Grape Bunch) */}
+        <LayoutTransitionDirector
+          layoutMode={layoutMode}
+          onProgressUpdate={setTransitionProgress}
+        />
+
         <Suspense fallback={<SceneLoadingIndicator />}>
-          {layoutMode === 'bunch' && (
-            <GrapeStem clusterCount={clusterCount} color={stemColor} />
-          )}
+          {/* GrapeStem remains mounted in VRAM; draws/retracts via GPU shaders */}
+          <GrapeStem
+            clusterCount={clusterCount}
+            color={stemColor}
+            transitionProgress={transitionProgress}
+          />
 
           {/* Feature 10 & 18: 130k Instanced Mesh with GPU Uniform Filtering */}
           {dataset && (
@@ -455,6 +499,7 @@ export const WineScene: React.FC<WineSceneProps> = ({
               neighborIndices={activeNeighborIndices}
               colorMode={colorMode}
               layoutMode={layoutMode}
+              layoutProgress={1.0 - transitionProgress}
               isOrbitingRef={isOrbitingRef}
               onHover={onHoverWine}
               onClick={onSelectWine}
@@ -482,9 +527,10 @@ export const WineScene: React.FC<WineSceneProps> = ({
               selectedCluster={selectedClusterId ?? filterState.selectedClusterId}
               onSelectCluster={onSelectCluster}
               onCtrlClickCluster={onCtrlClickCluster}
-              visible={enableSpheres && layoutMode === 'bunch'}
+              visible={enableSpheres}
+              transitionProgress={transitionProgress}
               radius={24.0}
-              showLabels={layoutMode === 'bunch'}
+              showLabels={transitionProgress > 0.5}
             />
           )}
 
