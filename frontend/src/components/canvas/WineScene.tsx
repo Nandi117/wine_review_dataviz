@@ -155,25 +155,29 @@ const ClusterCameraFocus: React.FC<ClusterCameraFocusProps> = ({
   const targetCamPos = useRef<THREE.Vector3>(new THREE.Vector3(...initialCameraPosition));
   const targetLookAt = useRef<THREE.Vector3>(new THREE.Vector3(0, 0, 0));
   const isTransitioning = useRef<boolean>(false);
+  const lastRequestId = useRef<number | null>(null);
 
-  // Stop automated lerping immediately if the user touches the controls or moves the camera
+  // Stop automated lerping immediately whenever the user interacts with the camera controls
   useEffect(() => {
     const controls = controlsRef.current;
     if (!controls) return;
 
-    const handleUserStart = () => {
+    const handleUserInteraction = () => {
+      // If user starts dragging/orbiting/zooming, immediately abort any scripted transition
       isTransitioning.current = false;
     };
 
-    controls.addEventListener('start', handleUserStart);
+    controls.addEventListener('start', handleUserInteraction);
     return () => {
-      controls.removeEventListener('start', handleUserStart);
+      controls.removeEventListener('start', handleUserInteraction);
     };
   }, [controlsRef]);
 
   useEffect(() => {
-    // Only animate camera when an explicit focus request was issued from the left controller
+    // Only animate camera when an explicit new focus request was dispatched
     if (!cameraFocusRequest) return;
+    if (cameraFocusRequest.timestamp === lastRequestId.current) return;
+    lastRequestId.current = cameraFocusRequest.timestamp;
 
     const { clusterId } = cameraFocusRequest;
 
@@ -214,7 +218,7 @@ const ClusterCameraFocus: React.FC<ClusterCameraFocusProps> = ({
     // Check convergence to stop lerp calculation
     const distCam = camera.position.distanceTo(targetCamPos.current);
     const distLook = controlsRef.current ? controlsRef.current.target.distanceTo(targetLookAt.current) : 0;
-    if (distCam < 0.25 && distLook < 0.25) {
+    if (distCam < 0.35 && distLook < 0.35) {
       camera.position.copy(targetCamPos.current);
       if (controlsRef.current) {
         controlsRef.current.target.copy(targetLookAt.current);

@@ -18,7 +18,13 @@ export const App: React.FC = () => {
   // 3D Visualization toggle states
   const [colorMode, setColorMode] = useState<'cluster' | 'score' | 'price'>('cluster');
   const [layoutMode, setLayoutMode] = useState<LayoutMode>('bunch');
-  const [autoRotate, setAutoRotate] = useState(true);
+  const [autoRotate, setAutoRotate] = useState(false);
+
+  const handleLayoutModeChange = useCallback((mode: LayoutMode) => {
+    setLayoutMode(mode);
+    // Smoothly re-center camera to overview when switching views
+    setCameraFocusRequest({ clusterId: null, timestamp: Date.now() });
+  }, []);
 
   // Selection and hover states
   const [hoveredWineId, setHoveredWineId] = useState<number | null>(null);
@@ -323,7 +329,7 @@ export const App: React.FC = () => {
         colorMode={colorMode}
         onColorModeChange={setColorMode}
         layoutMode={layoutMode}
-        onLayoutModeChange={setLayoutMode}
+        onLayoutModeChange={handleLayoutModeChange}
         autoRotate={autoRotate}
         onToggleAutoRotate={setAutoRotate}
         matchingCount={matchingCount}
