@@ -48,6 +48,8 @@ export interface WineSceneProps {
   autoRotate?: boolean;
   /** Stem body color (hex) */
   stemColor?: string;
+  /** Layout transition duration in seconds (default: 2.8) */
+  transitionDuration?: number;
   /** Optional toggle for performance stats HUD */
   showStats?: boolean;
   /** Optional custom initial camera position [x, y, z] */
@@ -238,25 +240,70 @@ const ClusterCameraFocus: React.FC<ClusterCameraFocusProps> = ({
  */
 interface LayoutTransitionDirectorProps {
   layoutMode: LayoutMode;
+  transitionDuration?: number;
   onProgressUpdate: (progress: number) => void;
 }
 
 const LayoutTransitionDirector: React.FC<LayoutTransitionDirectorProps> = ({
   layoutMode,
+  transitionDuration = 3.0,
   onProgressUpdate,
 }) => {
   const currentProgress = useRef(layoutMode === 'galaxy' ? 0.0 : 1.0);
+  const targetProgress = layoutMode === 'galaxy' ? 0.0 : 1.0;
+
+  // Track animation state
+  const animState = useRef<{
+    startVal: number;
+    targetVal: number;
+    elapsed: number;
+    duration: number;
+    active: boolean;
+  }>({
+    startVal: currentProgress.current,
+    targetVal: targetProgress,
+    elapsed: 0,
+    duration: transitionDuration,
+    active: false,
+  });
+
+  // When layoutMode changes or targetVal doesn't match targetProgress
+  useEffect(() => {
+    const current = currentProgress.current;
+    if (Math.abs(current - targetProgress) > 0.0001) {
+      // Scale duration proportionally if transition was reversed mid-flight
+      const distanceFraction = Math.abs(targetProgress - current);
+      animState.current = {
+        startVal: current,
+        targetVal: targetProgress,
+        elapsed: 0,
+        duration: Math.max(0.2, transitionDuration * distanceFraction),
+        active: true,
+      };
+    }
+  }, [layoutMode, targetProgress, transitionDuration]);
 
   useFrame((_, delta) => {
-    const target = layoutMode === 'galaxy' ? 0.0 : 1.0;
-    const current = currentProgress.current;
-    if (Math.abs(current - target) > 0.0005) {
-      const next = THREE.MathUtils.damp(current, target, 3.8, delta);
-      currentProgress.current = next;
-      onProgressUpdate(next);
-    } else if (current !== target) {
-      currentProgress.current = target;
-      onProgressUpdate(target);
+    if (!animState.current.active) return;
+
+    animState.current.elapsed += delta;
+    const { startVal, targetVal, elapsed, duration } = animState.current;
+    const linearT = Math.min(1.0, elapsed / duration);
+
+    // Smooth cubic in-out easing
+    const easedT =
+      linearT < 0.5
+        ? 4 * linearT * linearT * linearT
+        : 1 - Math.pow(-2 * linearT + 2, 3) / 2;
+
+    const next = startVal + (targetVal - startVal) * easedT;
+    currentProgress.current = next;
+    onProgressUpdate(next);
+
+    if (linearT >= 1.0) {
+      currentProgress.current = targetVal;
+      onProgressUpdate(targetVal);
+      animState.current.active = false;
     }
   });
 
@@ -303,6 +350,7 @@ export const WineScene: React.FC<WineSceneProps> = ({
   enableSplines = true,
   autoRotate = true,
   stemColor,
+  transitionDuration = 3.0,
   showStats = false,
   // Baseline vertical frustum coverage: initialCameraPosition = [0, 25, 320]
   initialCameraPosition = [238.4, -123.3, -193.8],
@@ -470,6 +518,7 @@ export const WineScene: React.FC<WineSceneProps> = ({
         {/* Synchronized 60 FPS layout transition director (Galaxy <-> Grape Bunch) */}
         <LayoutTransitionDirector
           layoutMode={layoutMode}
+          transitionDuration={transitionDuration}
           onProgressUpdate={setTransitionProgress}
         />
 

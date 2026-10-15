@@ -18,6 +18,7 @@ export const App: React.FC = () => {
   // 3D Visualization toggle states
   const [colorMode, setColorMode] = useState<'cluster' | 'score' | 'price'>('cluster');
   const [layoutMode, setLayoutMode] = useState<LayoutMode>('bunch');
+  const [transitionDuration, setTransitionDuration] = useState<number>(3.0);
   const [autoRotate, setAutoRotate] = useState(false);
 
   const handleLayoutModeChange = useCallback((mode: LayoutMode) => {
@@ -358,6 +359,7 @@ export const App: React.FC = () => {
         enableSplines={true}
         autoRotate={autoRotate}
         layoutMode={layoutMode}
+        transitionDuration={transitionDuration}
       />
 
       {/* Floating Glassmorphic Sommelier Control HUD (Feature 17) */}
@@ -371,6 +373,8 @@ export const App: React.FC = () => {
         onColorModeChange={setColorMode}
         layoutMode={layoutMode}
         onLayoutModeChange={handleLayoutModeChange}
+        transitionDuration={transitionDuration}
+        onTransitionDurationChange={setTransitionDuration}
         autoRotate={autoRotate}
         onToggleAutoRotate={setAutoRotate}
         matchingCount={matchingCount}

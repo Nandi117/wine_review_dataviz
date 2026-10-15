@@ -38,6 +38,8 @@ export interface ControlHUDProps {
   onColorModeChange: (mode: 'cluster' | 'score' | 'price') => void;
   layoutMode?: LayoutMode;
   onLayoutModeChange?: (mode: LayoutMode) => void;
+  transitionDuration?: number;
+  onTransitionDurationChange?: (duration: number) => void;
   autoRotate?: boolean;
   onToggleAutoRotate?: (enabled: boolean) => void;
   matchingCount?: number;
@@ -56,6 +58,8 @@ export const ControlHUD: React.FC<ControlHUDProps> = ({
   onColorModeChange,
   layoutMode = 'bunch',
   onLayoutModeChange,
+  transitionDuration = 3.0,
+  onTransitionDurationChange,
   autoRotate = false,
   onToggleAutoRotate,
   matchingCount,
@@ -315,6 +319,61 @@ export const ControlHUD: React.FC<ControlHUDProps> = ({
                     <span>Flavor Galaxy</span>
                   </button>
                 </div>
+
+                {/* Transition Speed / Duration Slider & Presets */}
+                {onTransitionDurationChange && (
+                  <div className="space-y-1.5 pt-2">
+                    <div className="flex items-center justify-between text-[10px] uppercase tracking-wider text-[#a69aa8]">
+                      <span>Transition Speed</span>
+                      <span className="text-[#e5c158] font-mono text-[10px]">
+                        {transitionDuration.toFixed(1)}s
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="range"
+                        min={1.0}
+                        max={6.0}
+                        step={0.2}
+                        value={transitionDuration}
+                        onChange={(e) => onTransitionDurationChange(parseFloat(e.target.value))}
+                        className="h-1.5 w-full cursor-pointer appearance-none rounded-lg bg-[#251833] accent-[#e5c158]"
+                      />
+                    </div>
+                    <div className="grid grid-cols-3 gap-1 text-[9px] text-[#a69aa8]">
+                      <button
+                        type="button"
+                        onClick={() => onTransitionDurationChange(1.5)}
+                        className={cn(
+                          "py-0.5 rounded border border-white/5 hover:text-white text-center transition",
+                          transitionDuration === 1.5 ? "bg-[#e5c158]/20 text-[#e5c158] border-[#e5c158]/40 font-semibold" : "bg-[#140c1b]"
+                        )}
+                      >
+                        Fast (1.5s)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onTransitionDurationChange(3.0)}
+                        className={cn(
+                          "py-0.5 rounded border border-white/5 hover:text-white text-center transition",
+                          transitionDuration === 3.0 ? "bg-[#e5c158]/20 text-[#e5c158] border-[#e5c158]/40 font-semibold" : "bg-[#140c1b]"
+                        )}
+                      >
+                        Smooth (3.0s)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onTransitionDurationChange(4.5)}
+                        className={cn(
+                          "py-0.5 rounded border border-white/5 hover:text-white text-center transition",
+                          transitionDuration === 4.5 ? "bg-[#e5c158]/20 text-[#e5c158] border-[#e5c158]/40 font-semibold" : "bg-[#140c1b]"
+                        )}
+                      >
+                        Cinematic (4.5s)
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
             )}
 

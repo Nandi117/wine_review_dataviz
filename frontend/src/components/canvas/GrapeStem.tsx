@@ -186,10 +186,20 @@ export const GrapeStem: React.FC<GrapeStemProps> = ({
     };
   }, [clusterCount]);
 
-  // Phase 1: Trunk draws from tau in [0.0, 0.45]
-  const trunkProgress = Math.max(0, Math.min(1, transitionProgress / 0.40));
-  // Tail draws at the end of the trunk in [0.35, 0.45]
-  const tailProgress = Math.max(0, Math.min(1, (transitionProgress - 0.35) / 0.10));
+  // Phase 1: Trunk draws from tau in [0.10, 0.48]
+  const trunkStartTau = 0.10;
+  const trunkEndTau = 0.48;
+  const trunkProgress = Math.max(
+    0,
+    Math.min(1, (transitionProgress - trunkStartTau) / (trunkEndTau - trunkStartTau))
+  );
+
+  // Tail draws at the end of the trunk in [0.40, 0.50]
+  const tailProgress = Math.max(0, Math.min(1, (transitionProgress - 0.40) / 0.10));
+
+  // As transitionProgress approaches trunkStartTau (0.10), fade alpha smoothly to 0
+  // so the top tip completely dissolves without leaving any floating stub
+  const stemFade = Math.max(0, Math.min(1, (transitionProgress - trunkStartTau) / 0.15));
 
   // Trunk materials
   const trunkMaterial = useMemo(() => {
@@ -203,7 +213,7 @@ export const GrapeStem: React.FC<GrapeStemProps> = ({
         uFresnelAlpha: { value: 0.0 },
         uFresnelPower: { value: 2.2 },
         uGlowIntensity: { value: 1.4 },
-        uAlphaMultiplier: { value: 1.0 },
+        uAlphaMultiplier: { value: stemFade },
       },
       transparent: true,
       depthWrite: true,
@@ -223,7 +233,7 @@ export const GrapeStem: React.FC<GrapeStemProps> = ({
         uFresnelAlpha: { value: 0.0 },
         uFresnelPower: { value: 2.2 },
         uGlowIntensity: { value: 1.4 },
-        uAlphaMultiplier: { value: 1.0 },
+        uAlphaMultiplier: { value: stemFade },
       },
       transparent: true,
       depthWrite: true,
@@ -235,23 +245,26 @@ export const GrapeStem: React.FC<GrapeStemProps> = ({
   // Update trunk uniforms
   trunkMaterial.uniforms.uDrawProgress.value = trunkProgress;
   trunkMaterial.uniforms.uColor.value.set(color);
-  trunkMaterial.uniforms.uAlphaMultiplier.value = trunkProgress > 0.001 ? 1.0 : 0.0;
+  trunkMaterial.uniforms.uAlphaMultiplier.value = stemFade;
+  trunkMaterial.depthWrite = stemFade >= 0.95;
 
   tailMaterial.uniforms.uDrawProgress.value = tailProgress;
   tailMaterial.uniforms.uColor.value.set(color);
-  tailMaterial.uniforms.uAlphaMultiplier.value = tailProgress > 0.001 ? 1.0 : 0.0;
+  tailMaterial.uniforms.uAlphaMultiplier.value = stemFade * tailProgress;
+  tailMaterial.depthWrite = stemFade >= 0.95;
 
   // Shared end cap and receptacle geometries
   const capGeometry = useMemo(() => new THREE.CylinderGeometry(1.5, 3.8, 3.0, 32), []);
   const trunkCapGeometry = useMemo(() => new THREE.SphereGeometry(4.5, 32, 32), []);
 
-  // Top crown cap scales in with the trunk
-  const crownCapScale = Math.max(0, Math.min(1, trunkProgress * 4.0));
-  const bottomCapScale = tailProgress >= 0.99 ? 1.0 : 0.0;
+  // Top crown cap scales in with the trunk, but collapses early when retracting
+  // (fully collapsed when trunkProgress <= 0.15) so no ball floats alone at the top
+  const crownCapScale = Math.max(0, Math.min(1, (trunkProgress - 0.15) / 0.25)) * stemFade;
+  const bottomCapScale = tailProgress >= 0.99 ? stemFade : 0.0;
 
   // Render individual branches with their own growth progress
   return (
-    <group name="GrapeStem" visible={transitionProgress > 0.001}>
+    <group name="GrapeStem" visible={transitionProgress > trunkStartTau && stemFade > 0.001}>
       {/* Main Trunk */}
       <mesh material={trunkMaterial} renderOrder={1}>
         <tubeGeometry args={[trunkCurve, 128, 4.5, 32, false]} />
@@ -270,7 +283,13 @@ export const GrapeStem: React.FC<GrapeStemProps> = ({
           scale={[crownCapScale, crownCapScale, crownCapScale]}
           renderOrder={1}
         >
-          <meshStandardMaterial color={color} roughness={0.7} metalness={0.1} />
+          <meshStandardMaterial
+            color={color}
+            roughness={0.7}
+            metalness={0.1}
+            transparent={true}
+            opacity={stemFade}
+          />
         </mesh>
       )}
 
@@ -281,22 +300,27 @@ export const GrapeStem: React.FC<GrapeStemProps> = ({
           scale={[bottomCapScale, bottomCapScale, bottomCapScale]}
           renderOrder={1}
         >
-          <meshStandardMaterial color={color} roughness={0.7} metalness={0.1} />
+          <meshStandardMaterial
+            color={color}
+            roughness={0.7}
+            metalness={0.1}
+            transparent={true}
+            opacity={stemFade}
+          />
         </mesh>
       )}
 
       {/* Branches and Receptacle Caps */}
       {branchData.map((data, index) => {
         // Phase 2: Branch sprouts outward as the trunk passes its attachment height
-        // Attachment threshold along trunk draw:
-        const branchStart = 0.15 + 0.25 * data.tAttach;
-        const branchEnd = 0.45 + 0.30 * data.tAttach;
+        const branchStart = 0.18 + 0.22 * data.tAttach;
+        const branchEnd = 0.46 + 0.26 * data.tAttach;
         const branchProgress = Math.max(
           0,
           Math.min(1, (transitionProgress - branchStart) / (branchEnd - branchStart))
         );
 
-        // Cap appears once branch is almost fully extended (progress > 0.85)
+        // Cap appears once branch is almost fully extended (progress > 0.80)
         const capProgress = Math.max(0, Math.min(1, (branchProgress - 0.80) / 0.20));
 
         return (
@@ -309,6 +333,7 @@ export const GrapeStem: React.FC<GrapeStemProps> = ({
             capProgress={capProgress}
             capGeometry={capGeometry}
             color={color}
+            stemFade={stemFade}
           />
         );
       })}
@@ -324,6 +349,7 @@ interface BranchItemProps {
   capProgress: number;
   capGeometry: THREE.CylinderGeometry;
   color: string;
+  stemFade: number;
 }
 
 const BranchItem: React.FC<BranchItemProps> = ({
@@ -334,6 +360,7 @@ const BranchItem: React.FC<BranchItemProps> = ({
   capProgress,
   capGeometry,
   color,
+  stemFade,
 }) => {
   const branchMaterial = useMemo(() => {
     return new THREE.ShaderMaterial({
@@ -357,9 +384,10 @@ const BranchItem: React.FC<BranchItemProps> = ({
 
   branchMaterial.uniforms.uDrawProgress.value = branchProgress;
   branchMaterial.uniforms.uColor.value.set(color);
-  branchMaterial.uniforms.uAlphaMultiplier.value = branchProgress > 0.001 ? 1.0 : 0.0;
+  branchMaterial.uniforms.uAlphaMultiplier.value = branchProgress > 0.001 ? stemFade : 0.0;
+  branchMaterial.depthWrite = stemFade >= 0.95;
 
-  if (branchProgress <= 0.001) return null;
+  if (branchProgress <= 0.001 || stemFade <= 0.001) return null;
 
   return (
     <group>
@@ -374,10 +402,16 @@ const BranchItem: React.FC<BranchItemProps> = ({
           geometry={capGeometry}
           position={capPosition}
           quaternion={quaternion}
-          scale={[capProgress, capProgress, capProgress]}
+          scale={[capProgress * stemFade, capProgress * stemFade, capProgress * stemFade]}
           renderOrder={1}
         >
-          <meshStandardMaterial color={color} roughness={0.7} metalness={0.1} />
+          <meshStandardMaterial
+            color={color}
+            roughness={0.7}
+            metalness={0.1}
+            transparent={true}
+            opacity={stemFade}
+          />
         </mesh>
       )}
     </group>
