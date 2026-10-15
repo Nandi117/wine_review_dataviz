@@ -186,20 +186,20 @@ export const GrapeStem: React.FC<GrapeStemProps> = ({
     };
   }, [clusterCount]);
 
-  // Phase 1: Trunk draws from tau in [0.10, 0.48]
-  const trunkStartTau = 0.10;
-  const trunkEndTau = 0.48;
+  // Phase 1: Trunk draws from tau in [0.04, 0.50]
+  const trunkStartTau = 0.04;
+  const trunkEndTau = 0.50;
   const trunkProgress = Math.max(
     0,
     Math.min(1, (transitionProgress - trunkStartTau) / (trunkEndTau - trunkStartTau))
   );
 
-  // Tail draws at the end of the trunk in [0.40, 0.50]
-  const tailProgress = Math.max(0, Math.min(1, (transitionProgress - 0.40) / 0.10));
+  // Tail draws at the end of the trunk in [0.45, 0.60]
+  const tailProgress = Math.max(0, Math.min(1, (transitionProgress - 0.45) / 0.15));
 
-  // As transitionProgress approaches trunkStartTau (0.10), fade alpha smoothly to 0
+  // As transitionProgress approaches trunkStartTau (0.04), fade alpha smoothly to 0
   // so the top tip completely dissolves without leaving any floating stub
-  const stemFade = Math.max(0, Math.min(1, (transitionProgress - trunkStartTau) / 0.15));
+  const stemFade = Math.max(0, Math.min(1, (transitionProgress - trunkStartTau) / 0.12));
 
   // Trunk materials
   const trunkMaterial = useMemo(() => {
@@ -313,8 +313,8 @@ export const GrapeStem: React.FC<GrapeStemProps> = ({
       {/* Branches and Receptacle Caps */}
       {branchData.map((data, index) => {
         // Phase 2: Branch sprouts outward as the trunk passes its attachment height
-        const branchStart = 0.18 + 0.22 * data.tAttach;
-        const branchEnd = 0.46 + 0.26 * data.tAttach;
+        const branchStart = 0.20 + 0.25 * data.tAttach;
+        const branchEnd = 0.55 + 0.35 * data.tAttach;
         const branchProgress = Math.max(
           0,
           Math.min(1, (transitionProgress - branchStart) / (branchEnd - branchStart))

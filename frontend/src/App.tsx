@@ -19,7 +19,7 @@ export const App: React.FC = () => {
   const [colorMode, setColorMode] = useState<'cluster' | 'score' | 'price'>('cluster');
   const [layoutMode, setLayoutMode] = useState<LayoutMode>('bunch');
   const [transitionDuration, setTransitionDuration] = useState<number>(3.0);
-  const [autoRotate, setAutoRotate] = useState(false);
+  const [autoRotate, setAutoRotate] = useState(true);
 
   const handleLayoutModeChange = useCallback((mode: LayoutMode) => {
     setLayoutMode(mode);

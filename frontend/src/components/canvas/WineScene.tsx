@@ -7,7 +7,7 @@ import { EffectComposer, Bloom } from '@react-three/postprocessing';
 
 import type { WineDataset, FilterState, LayoutMode } from '../../types/wine';
 import { DEFAULT_FILTER_STATE } from '../../types/wine';
-import { computeClusterCenters, isInstanceVisible } from '../../math/conicalLayout';
+import { computeClusterCenters, computeGalaxyCentersFlat, isInstanceVisible } from '../../math/conicalLayout';
 import { ClusterSpheres } from './ClusterSpheres';
 import { InstancedWines } from './InstancedWines';
 import { NeighborSplines } from './NeighborSplines';
@@ -141,6 +141,7 @@ const SelectiveBloomPass: React.FC<SelectiveBloomPassProps> = ({ enabled }) => {
 interface ClusterCameraFocusProps {
   cameraFocusRequest?: { clusterId: number | null; timestamp: number } | null;
   clusterCount: number;
+  layoutMode: LayoutMode;
   controlsRef: React.RefObject<OrbitControlsImpl | null>;
   initialCameraPosition: [number, number, number];
 }
@@ -148,11 +149,13 @@ interface ClusterCameraFocusProps {
 const ClusterCameraFocus: React.FC<ClusterCameraFocusProps> = ({
   cameraFocusRequest,
   clusterCount,
+  layoutMode,
   controlsRef,
   initialCameraPosition,
 }) => {
   const { camera } = useThree();
   const centers = useMemo(() => computeClusterCenters(clusterCount), [clusterCount]);
+  const galaxyCentersFlat = useMemo(() => computeGalaxyCentersFlat(clusterCount), [clusterCount]);
 
   const targetCamPos = useRef<THREE.Vector3>(new THREE.Vector3(...initialCameraPosition));
   const targetLookAt = useRef<THREE.Vector3>(new THREE.Vector3(0, 0, 0));
@@ -183,18 +186,38 @@ const ClusterCameraFocus: React.FC<ClusterCameraFocusProps> = ({
 
     const { clusterId } = cameraFocusRequest;
 
-    if (clusterId !== null && clusterId !== undefined && clusterId >= 0 && clusterId < centers.length) {
-      const c = centers[clusterId];
-      const clusterPos = new THREE.Vector3(c.x, c.y, c.z);
-      targetLookAt.current.copy(clusterPos);
+    if (clusterId !== null && clusterId !== undefined && clusterId >= 0 && clusterId < clusterCount) {
+      let clusterPos: THREE.Vector3;
+      let outwardDir: THREE.Vector3;
 
-      // Position camera offset from cluster center with comfortable distance (75 units)
-      const outwardDir = new THREE.Vector3(c.x, c.y * 0.4, c.z);
-      if (outwardDir.lengthSq() < 0.1) outwardDir.set(0, 0, 1);
-      outwardDir.normalize();
+      if (layoutMode === 'galaxy') {
+        const c3 = clusterId * 3;
+        const gx = galaxyCentersFlat[c3 + 0];
+        const gy = galaxyCentersFlat[c3 + 1];
+        const gz = galaxyCentersFlat[c3 + 2];
+        clusterPos = new THREE.Vector3(gx, gy, gz);
+        targetLookAt.current.copy(clusterPos);
 
-      targetCamPos.current.copy(clusterPos).addScaledVector(outwardDir, 75.0);
-      targetCamPos.current.y += 12.0; // Gentle elevation for depth
+        outwardDir = new THREE.Vector3(gx, gy * 0.3 + 12.0, gz);
+        if (outwardDir.lengthSq() < 0.1) outwardDir.set(0, 1, 1);
+        outwardDir.normalize();
+
+        targetCamPos.current.copy(clusterPos).addScaledVector(outwardDir, 65.0);
+        targetCamPos.current.y += 18.0;
+      } else {
+        const c = centers[clusterId];
+        clusterPos = new THREE.Vector3(c.x, c.y, c.z);
+        targetLookAt.current.copy(clusterPos);
+
+        // Position camera offset from cluster center with comfortable distance (75 units)
+        const outwardDir = new THREE.Vector3(c.x, c.y * 0.4, c.z);
+        if (outwardDir.lengthSq() < 0.1) outwardDir.set(0, 0, 1);
+        outwardDir.normalize();
+
+        targetCamPos.current.copy(clusterPos).addScaledVector(outwardDir, 75.0);
+        targetCamPos.current.y += 12.0; // Gentle elevation for depth
+      }
+
       isTransitioning.current = true;
     } else if (clusterId === null) {
       // Reset back to overview
@@ -202,7 +225,7 @@ const ClusterCameraFocus: React.FC<ClusterCameraFocusProps> = ({
       targetCamPos.current.set(...initialCameraPosition);
       isTransitioning.current = true;
     }
-  }, [cameraFocusRequest, centers, initialCameraPosition]);
+  }, [cameraFocusRequest, centers, galaxyCentersFlat, clusterCount, layoutMode, initialCameraPosition]);
 
   useFrame((_, delta) => {
     if (!isTransitioning.current) return;
@@ -372,6 +395,18 @@ export const WineScene: React.FC<WineSceneProps> = ({
   // Synchronized 60 FPS layout transition progress (0.0: galaxy, 1.0: grape bunch)
   const [transitionProgress, setTransitionProgress] = useState<number>(layoutMode === 'galaxy' ? 0.0 : 1.0);
 
+  // Staged Choreography:
+  // 1. Cluster / Wine Spatial Morphing:
+  //    From Galaxy (0.0) -> Grape Bunch: wines move first (0.0 -> 0.52) and settle into position.
+  //    In reverse (Grape Bunch -> Galaxy): clusters remain stationary while the stem retracts,
+  //    and ONLY begin dispersing into the galaxy after the stem has completely disappeared (tau <= 0.50).
+  const clusterMorphProgress = 1.0 - Math.max(0, Math.min(1, transitionProgress / 0.52));
+
+  // 2. Organic Vine Stem Drawing:
+  //    Stem only starts drawing after clusters are nearly in place (tau >= 0.48 -> 1.0).
+  //    In reverse, stem retracts and disappears first (1.0 -> 0.48).
+  const stemProgress = Math.max(0, Math.min(1, (transitionProgress - 0.48) / (1.0 - 0.48)));
+
   // Active wine record index (hovered takes precedence, then selected)
   const activeWineId = hoveredWineId ?? selectedWineId;
 
@@ -511,6 +546,7 @@ export const WineScene: React.FC<WineSceneProps> = ({
         <ClusterCameraFocus
           cameraFocusRequest={cameraFocusRequest}
           clusterCount={clusterCount}
+          layoutMode={layoutMode}
           controlsRef={controlsRef}
           initialCameraPosition={initialCameraPosition}
         />
@@ -527,7 +563,7 @@ export const WineScene: React.FC<WineSceneProps> = ({
           <GrapeStem
             clusterCount={clusterCount}
             color={stemColor}
-            transitionProgress={transitionProgress}
+            transitionProgress={stemProgress}
           />
 
           {/* Feature 10 & 18: 130k Instanced Mesh with GPU Uniform Filtering */}
@@ -558,7 +594,7 @@ export const WineScene: React.FC<WineSceneProps> = ({
               neighborIndices={activeNeighborIndices}
               colorMode={colorMode}
               layoutMode={layoutMode}
-              layoutProgress={1.0 - transitionProgress}
+              layoutProgress={clusterMorphProgress}
               isOrbitingRef={isOrbitingRef}
               onHover={onHoverWine}
               onClick={onSelectWine}
@@ -587,9 +623,9 @@ export const WineScene: React.FC<WineSceneProps> = ({
               onSelectCluster={onSelectCluster}
               onCtrlClickCluster={onCtrlClickCluster}
               visible={enableSpheres}
-              transitionProgress={transitionProgress}
+              transitionProgress={stemProgress}
               radius={24.0}
-              showLabels={transitionProgress > 0.5}
+              showLabels={stemProgress > 0.5}
             />
           )}
 
