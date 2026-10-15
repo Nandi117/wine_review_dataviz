@@ -51,8 +51,12 @@ class TestCanonicalSensoryBuilder:
             "oak": "present",
         }
         res = build_canonical_sensory_string("Cabernet Sauvignon", profile)
-        expected = "Varietal: Cabernet Sauvignon. Aromas: blackberry, cassis, cedar. Palate: medium acidity, high tannins, full body, oaked."
+        expected = "Aromas: blackberry, cassis, cedar. Palate: medium acidity, high tannins, full body, oaked."
         assert res == expected
+
+        # With variety included
+        res_with_var = build_canonical_sensory_string("Cabernet Sauvignon", profile, include_variety=True)
+        assert res_with_var == "Varietal: Cabernet Sauvignon. Aromas: blackberry, cassis, cedar. Palate: medium acidity, high tannins, full body, oaked."
 
     def test_partial_sensory_string_format(self):
         """Verifies handling of 'not_mentioned' attributes and unoaked profile."""
@@ -64,7 +68,7 @@ class TestCanonicalSensoryBuilder:
             "oak": "absent",
         }
         res = build_canonical_sensory_string("Sauvignon Blanc", profile)
-        expected = "Varietal: Sauvignon Blanc. Aromas: green apple, citrus. Palate: high acidity, light body, unoaked."
+        expected = "Aromas: green apple, citrus. Palate: high acidity, light body, unoaked."
         assert res == expected
 
     def test_aroma_only_string_format(self):
@@ -77,7 +81,7 @@ class TestCanonicalSensoryBuilder:
             "oak": "not_mentioned",
         }
         res = build_canonical_sensory_string("Pinot Noir", profile)
-        expected = "Varietal: Pinot Noir. Aromas: wild cherry, violet. Palate: balanced structure."
+        expected = "Aromas: wild cherry, violet. Palate: balanced structure."
         assert res == expected
 
     def test_palate_only_string_format(self):
@@ -90,7 +94,7 @@ class TestCanonicalSensoryBuilder:
             "oak": "not_mentioned",
         }
         res = build_canonical_sensory_string("Gamay", profile)
-        expected = "Varietal: Gamay. Aromas: subtle fruit. Palate: low acidity, low tannins, light body."
+        expected = "Aromas: subtle fruit. Palate: low acidity, low tannins, light body."
         assert res == expected
 
     def test_varietal_baseline_fallback(self):
@@ -103,8 +107,11 @@ class TestCanonicalSensoryBuilder:
             "oak": "not_mentioned",
         }
         res = build_canonical_sensory_string("Pinot Grigio", profile)
-        expected = "Wine style: Pinot Grigio. Profile: balanced everyday wine with neutral fruit."
+        expected = "Profile: balanced everyday wine with neutral fruit."
         assert res == expected
+
+        res_with_var = build_canonical_sensory_string("Pinot Grigio", profile, include_variety=True)
+        assert res_with_var == "Wine style: Pinot Grigio. Profile: balanced everyday wine with neutral fruit."
 
     def test_reviewer_stylometric_neutralization(self):
         """Verifies that critic syntax templates and authorial words are 100% eliminated."""
@@ -123,7 +130,7 @@ class TestCanonicalSensoryBuilder:
 
         for critic_token in ["roger voss", "estate", "grand", "density", "years ahead", "drink from"]:
             assert critic_token not in canonical.lower()
-        assert canonical.startswith("Varietal: Bordeaux-style Red Blend.")
+        assert canonical.startswith("Aromas: blackberry.")
 
 
 # ---------------------------------------------------------------------------
