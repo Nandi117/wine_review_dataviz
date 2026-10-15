@@ -3,24 +3,28 @@
  *
  * Terroir & Geographic Distribution card for the Macro Cluster.
  * Highlights:
- * - Top producing countries with visual percentages
+ * - Top producing countries with visual percentages (clickable to isolate in 3D)
  * - Key appellations / subregions characterizing this profile
  */
 
 import React from 'react';
 import type { GeographicStat } from '../../../utils/clusterAnalytics';
-import { Globe, MapPin } from 'lucide-react';
+import { Globe, MapPin, X, Filter } from 'lucide-react';
 
 interface ClusterTerroirBreakdownProps {
   topCountries: GeographicStat[];
   topAppellations: GeographicStat[];
   accentColor: string;
+  selectedCountry?: string | null;
+  onSelectCountry?: (country: string) => void;
 }
 
 export const ClusterTerroirBreakdown: React.FC<ClusterTerroirBreakdownProps> = ({
   topCountries,
   topAppellations,
   accentColor,
+  selectedCountry,
+  onSelectCountry,
 }) => {
   if (!topCountries || topCountries.length === 0) return null;
 
@@ -31,38 +35,79 @@ export const ClusterTerroirBreakdown: React.FC<ClusterTerroirBreakdownProps> = (
           <Globe className="h-3.5 w-3.5 text-[#e5c158]" />
           <span>Geographic Terroir</span>
         </h4>
-        <span className="text-[10px] text-[#a69aa8]">Origin Distribution</span>
+        <span className="text-[10px] text-[#a69aa8]">Click country to isolate</span>
       </div>
+
+      {/* Active country filter banner */}
+      {selectedCountry && (
+        <div className="flex items-center justify-between rounded-lg border border-[#e5c158]/30 bg-[#e5c158]/10 px-2.5 py-1 text-xs text-[#e5c158]">
+          <div className="flex items-center gap-1.5">
+            <Filter className="h-3 w-3" />
+            <span>
+              Isolating country: <strong>{selectedCountry}</strong>
+            </span>
+          </div>
+          {onSelectCountry && (
+            <button
+              type="button"
+              onClick={() => onSelectCountry(selectedCountry)}
+              className="hover:text-white"
+              title="Clear country filter"
+            >
+              <X className="h-3 w-3" />
+            </button>
+          )}
+        </div>
+      )}
 
       {/* Top Producing Countries */}
       <div className="space-y-1.5 rounded-xl border border-white/5 bg-[#140d1a]/80 p-2.5 backdrop-blur-md">
         <span className="text-[10.5px] font-medium text-[#c0b4c8] block mb-1">Leading Countries</span>
         <div className="space-y-1.5">
-          {topCountries.map((c) => (
-            <div key={c.name} className="space-y-1">
-              <div className="flex items-center justify-between text-[11px]">
-                <span className="font-medium text-[#fdf0d5] flex items-center gap-1.5">
-                  <span
-                    className="h-1.5 w-1.5 rounded-full"
-                    style={{ backgroundColor: accentColor }}
+          {topCountries.map((c) => {
+            const isSelected = selectedCountry?.toLowerCase() === c.name.toLowerCase();
+            const isClickable = onSelectCountry !== undefined;
+
+            return (
+              <button
+                type="button"
+                key={c.name}
+                disabled={!isClickable}
+                onClick={() => isClickable && onSelectCountry(c.name)}
+                className={`w-full text-left space-y-1 rounded-lg p-1.5 transition ${
+                  isSelected
+                    ? 'border border-[#e5c158] bg-[#e5c158]/20 ring-1 ring-[#e5c158]/50'
+                    : isClickable
+                    ? 'hover:bg-white/5 cursor-pointer'
+                    : 'cursor-default'
+                }`}
+                title={isClickable ? `Click to isolate ${c.name} in 3D` : c.name}
+              >
+                <div className="flex items-center justify-between text-[11px]">
+                  <span className="font-medium text-[#fdf0d5] flex items-center gap-1.5">
+                    <span
+                      className="h-1.5 w-1.5 rounded-full"
+                      style={{ backgroundColor: accentColor }}
+                    />
+                    {c.name}
+                    {isSelected && <X className="h-3 w-3 text-[#e5c158] ml-1" />}
+                  </span>
+                  <span className="text-[10px] text-[#c0b4c8] font-mono">
+                    {c.count.toLocaleString()} ({c.percentage}%)
+                  </span>
+                </div>
+                <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/5">
+                  <div
+                    className="h-full rounded-full transition-all duration-500"
+                    style={{
+                      width: `${c.percentage}%`,
+                      backgroundColor: accentColor,
+                    }}
                   />
-                  {c.name}
-                </span>
-                <span className="text-[10px] text-[#c0b4c8] font-mono">
-                  {c.count.toLocaleString()} ({c.percentage}%)
-                </span>
-              </div>
-              <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/5">
-                <div
-                  className="h-full rounded-full transition-all duration-500"
-                  style={{
-                    width: `${c.percentage}%`,
-                    backgroundColor: accentColor,
-                  }}
-                />
-              </div>
-            </div>
-          ))}
+                </div>
+              </button>
+            );
+          })}
         </div>
       </div>
 
@@ -100,3 +145,5 @@ export const ClusterTerroirBreakdown: React.FC<ClusterTerroirBreakdownProps> = (
     </div>
   );
 };
+
+export default ClusterTerroirBreakdown;

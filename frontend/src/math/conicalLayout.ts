@@ -72,7 +72,10 @@ export interface InstanceFilterCriteria {
   selectedCluster?: number | null;
   selectedRegion?: number | null;
   selectedCountry?: string | null;
+  selectedVariety?: string | null;
+  selectedAroma?: string | null;
   regionCountryMap?: readonly string[];
+  wines?: readonly { variety?: string; aroma_tags?: string[] }[];
 }
 
 const DEG_TO_RAD = Math.PI / 180.0;
@@ -327,6 +330,22 @@ export function isInstanceVisible(
   if (criteria.selectedCountry && criteria.selectedCountry !== 'All' && criteria.regionCountryMap) {
     const regId = regionIds[instanceIndex];
     if (criteria.regionCountryMap[regId] !== criteria.selectedCountry) {
+      return false;
+    }
+  }
+
+  if (criteria.selectedVariety && criteria.wines) {
+    const wine = criteria.wines[instanceIndex];
+    if (!wine || wine.variety?.toLowerCase() !== criteria.selectedVariety.toLowerCase()) {
+      return false;
+    }
+  }
+
+  if (criteria.selectedAroma && criteria.wines) {
+    const wine = criteria.wines[instanceIndex];
+    const tags = wine?.aroma_tags;
+    const target = criteria.selectedAroma.toLowerCase();
+    if (!tags || !tags.some((t) => t.toLowerCase().includes(target) || target.includes(t.toLowerCase()))) {
       return false;
     }
   }

@@ -61,6 +61,28 @@ export const App: React.FC = () => {
     setIsClusterDrawerOpen(false);
   }, []);
 
+  // Drill-down filtering callbacks for the ClusterDetailsDrawer
+  const handleSelectAroma = useCallback((aroma: string) => {
+    setFilterState((prev) => ({
+      ...prev,
+      selectedAroma: prev.selectedAroma?.toLowerCase() === aroma.toLowerCase() ? null : aroma,
+    }));
+  }, []);
+
+  const handleSelectVariety = useCallback((variety: string) => {
+    setFilterState((prev) => ({
+      ...prev,
+      selectedVariety: prev.selectedVariety?.toLowerCase() === variety.toLowerCase() ? null : variety,
+    }));
+  }, []);
+
+  const handleSelectCountry = useCallback((country: string) => {
+    setFilterState((prev) => ({
+      ...prev,
+      selectedCountry: prev.selectedCountry?.toLowerCase() === country.toLowerCase() ? null : country,
+    }));
+  }, []);
+
   // Region country lookup array for instant O(1) indexed check
   const regionCountryMap = useMemo(() => {
     if (!dataset?.meta?.regions) return [];
@@ -82,6 +104,9 @@ export const App: React.FC = () => {
     const cluster = filterState.selectedClusterId;
     const region = filterState.selectedRegionId;
     const country = filterState.selectedCountry;
+    const variety = filterState.selectedVariety ? filterState.selectedVariety.toLowerCase() : null;
+    const aroma = filterState.selectedAroma ? filterState.selectedAroma.toLowerCase() : null;
+    const wines = dataset.meta?.wines;
 
     if (
       minScore <= 80 &&
@@ -90,7 +115,9 @@ export const App: React.FC = () => {
       maxPrice >= 3300 &&
       cluster === null &&
       region === null &&
-      country === null
+      country === null &&
+      variety === null &&
+      aroma === null
     ) {
       return n;
     }
@@ -110,6 +137,11 @@ export const App: React.FC = () => {
       const rId = regionIds[i];
       if (region !== null && rId !== region) continue;
       if (country !== null && country !== 'All' && regionCountryMap[rId] !== country) continue;
+      if (variety && wines && wines[i]?.variety?.toLowerCase() !== variety) continue;
+      if (aroma && wines) {
+        const tags = wines[i]?.aroma_tags;
+        if (!tags || !tags.some((t) => t.toLowerCase().includes(aroma) || aroma.includes(t.toLowerCase()))) continue;
+      }
       count++;
     }
     return count;
@@ -132,7 +164,10 @@ export const App: React.FC = () => {
         selectedCluster: filterState.selectedClusterId,
         selectedRegion: filterState.selectedRegionId,
         selectedCountry: filterState.selectedCountry,
+        selectedVariety: filterState.selectedVariety,
+        selectedAroma: filterState.selectedAroma,
         regionCountryMap,
+        wines: dataset.meta?.wines,
       }
     );
   }, [selectedWineId, dataset, filterState, regionCountryMap]);
@@ -179,7 +214,10 @@ export const App: React.FC = () => {
       selectedCluster: filterState.selectedClusterId,
       selectedRegion: filterState.selectedRegionId,
       selectedCountry: filterState.selectedCountry,
+      selectedVariety: filterState.selectedVariety,
+      selectedAroma: filterState.selectedAroma,
       regionCountryMap,
+      wines: dataset.meta?.wines,
     };
 
     const k = dataset.header?.kNeighbors ?? 5;
@@ -222,7 +260,10 @@ export const App: React.FC = () => {
         selectedCluster: filterState.selectedClusterId,
         selectedRegion: filterState.selectedRegionId,
         selectedCountry: filterState.selectedCountry,
+        selectedVariety: filterState.selectedVariety,
+        selectedAroma: filterState.selectedAroma,
         regionCountryMap,
+        wines: dataset.meta?.wines,
       }
     );
     if (!inFilter) return null;
@@ -343,6 +384,12 @@ export const App: React.FC = () => {
         onClose={() => setIsClusterDrawerOpen(false)}
         cluster={activeClusterMeta}
         dataset={dataset}
+        selectedAroma={filterState.selectedAroma}
+        onSelectAroma={handleSelectAroma}
+        selectedVariety={filterState.selectedVariety}
+        onSelectVariety={handleSelectVariety}
+        selectedCountry={filterState.selectedCountry}
+        onSelectCountry={handleSelectCountry}
       />
 
       {/* Slide-out Sensory Twin & Budget Dupe Drawer (Feature 19) */}

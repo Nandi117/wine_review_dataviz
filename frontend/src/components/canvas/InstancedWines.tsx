@@ -272,6 +272,8 @@ export const InstancedWines: React.FC<InstancedWinesProps> = ({
     return { clusterFloats: clusterArr, regionFloats: regionArr, countryFloats: countryArr, idFloats: idArr };
   }, [recordCount, clusterIds, regionIds, regionCountryMap, countryToId]);
 
+  const customFilterFloats = useMemo(() => new Float32Array(recordCount).fill(1.0), [recordCount]);
+
   // 4. Uniforms container: stable reference for 0ms CPU latency uniform manipulation
   const uniformsRef = useRef({
     uScoreRange: { value: new THREE.Vector2(80.0, 100.0) },
@@ -279,6 +281,7 @@ export const InstancedWines: React.FC<InstancedWinesProps> = ({
     uFilterCluster: { value: -1.0 },
     uFilterCountry: { value: -1.0 },
     uFilterRegion: { value: -1.0 },
+    uCustomFilterActive: { value: 0.0 },
     uFilterActive: { value: 0.0 },
     uBaseScale: { value: 1.0 },
     uHoveredIndex: { value: -1.0 },
@@ -296,6 +299,7 @@ export const InstancedWines: React.FC<InstancedWinesProps> = ({
     geom.setAttribute('aCluster', new THREE.InstancedBufferAttribute(clusterFloats, 1));
     geom.setAttribute('aCountry', new THREE.InstancedBufferAttribute(countryFloats, 1));
     geom.setAttribute('aRegion', new THREE.InstancedBufferAttribute(regionFloats, 1));
+    geom.setAttribute('aCustomFilter', new THREE.InstancedBufferAttribute(customFilterFloats, 1));
     geom.setAttribute('aInstanceId', new THREE.InstancedBufferAttribute(idFloats, 1));
     geom.setAttribute('aGalaxyPosition', new THREE.InstancedBufferAttribute(galaxyPositions, 3));
 
@@ -322,6 +326,7 @@ export const InstancedWines: React.FC<InstancedWinesProps> = ({
       shader.uniforms.uFilterCluster = uniformsRef.current.uFilterCluster;
       shader.uniforms.uFilterCountry = uniformsRef.current.uFilterCountry;
       shader.uniforms.uFilterRegion = uniformsRef.current.uFilterRegion;
+      shader.uniforms.uCustomFilterActive = uniformsRef.current.uCustomFilterActive;
       shader.uniforms.uBaseScale = uniformsRef.current.uBaseScale;
       shader.uniforms.uHoveredIndex = uniformsRef.current.uHoveredIndex;
       shader.uniforms.uNeighborIndices = uniformsRef.current.uNeighborIndices;
@@ -334,6 +339,7 @@ export const InstancedWines: React.FC<InstancedWinesProps> = ({
         attribute float aCluster;
         attribute float aCountry;
         attribute float aRegion;
+        attribute float aCustomFilter;
         attribute float aInstanceId;
         attribute vec3 aGalaxyPosition;
 
@@ -342,6 +348,7 @@ export const InstancedWines: React.FC<InstancedWinesProps> = ({
         uniform float uFilterCluster;
         uniform float uFilterCountry;
         uniform float uFilterRegion;
+        uniform float uCustomFilterActive;
         uniform float uFilterActive;
         uniform float uBaseScale;
         uniform float uHoveredIndex;
@@ -377,7 +384,8 @@ export const InstancedWines: React.FC<InstancedWinesProps> = ({
                          (aPrice >= uPriceRange.x && aPrice <= uPriceRange.y) &&
                          (uFilterCluster < -0.5 || abs(aCluster - uFilterCluster) < 0.5) &&
                          (uFilterCountry < -0.5 || abs(aCountry - uFilterCountry) < 0.5) &&
-                         (uFilterRegion < -0.5 || abs(aRegion - uFilterRegion) < 0.5);
+                         (uFilterRegion < -0.5 || abs(aRegion - uFilterRegion) < 0.5) &&
+                         (uCustomFilterActive < 0.5 || aCustomFilter > 0.5);
 
         // When a specific filter (like region) is active, boost scale to 2.2x so points pop visually
         float baseScaleMultiplier = (uFilterActive > 0.5) ? 2.2 : 1.0;
@@ -480,12 +488,42 @@ export const InstancedWines: React.FC<InstancedWinesProps> = ({
         ? filterState.selectedRegion
         : -1.0;
 
+    const hasCustomFilter = Boolean(filterState?.selectedVariety || filterState?.selectedAroma);
+    if (hasCustomFilter && filterState?.wines) {
+      const wines = filterState.wines;
+      const targetVariety = filterState.selectedVariety ? filterState.selectedVariety.toLowerCase() : null;
+      const targetAroma = filterState.selectedAroma ? filterState.selectedAroma.toLowerCase() : null;
+
+      for (let i = 0; i < recordCount; i++) {
+        const w = wines[i];
+        let match = true;
+        if (targetVariety && w?.variety?.toLowerCase() !== targetVariety) {
+          match = false;
+        }
+        if (targetAroma) {
+          const tags = w?.aroma_tags;
+          if (!tags || !tags.some((t) => t.toLowerCase().includes(targetAroma) || targetAroma.includes(t.toLowerCase()))) {
+            match = false;
+          }
+        }
+        customFilterFloats[i] = match ? 1.0 : 0.0;
+      }
+      const attr = meshRef.current?.geometry?.getAttribute('aCustomFilter') as THREE.InstancedBufferAttribute | undefined;
+      if (attr) {
+        attr.needsUpdate = true;
+      }
+      u.uCustomFilterActive.value = 1.0;
+    } else {
+      u.uCustomFilterActive.value = 0.0;
+    }
+
     const isFilterActive =
       (filterState.selectedRegion !== null && filterState.selectedRegion !== undefined && filterState.selectedRegion >= 0) ||
       (filterState.selectedCountry !== null && filterState.selectedCountry !== undefined && filterState.selectedCountry !== 'All') ||
       (filterState.selectedCluster !== null && filterState.selectedCluster !== undefined && filterState.selectedCluster >= 0) ||
       (filterState.scoreRange && (filterState.scoreRange[0] > 80 || filterState.scoreRange[1] < 100)) ||
-      (filterState.priceRange && (filterState.priceRange[0] > 4 || filterState.priceRange[1] < 3300));
+      (filterState.priceRange && (filterState.priceRange[0] > 4 || filterState.priceRange[1] < 3300)) ||
+      hasCustomFilter;
 
     u.uFilterActive.value = isFilterActive ? 1.0 : 0.0;
 
@@ -500,7 +538,7 @@ export const InstancedWines: React.FC<InstancedWinesProps> = ({
     } else {
       u.uNeighborIndices.value = [-1.0, -1.0, -1.0, -1.0, -1.0];
     }
-  }, [filterState, countryToId, hoveredIndex, neighborIndices]);
+  }, [filterState, countryToId, hoveredIndex, neighborIndices, recordCount, customFilterFloats]);
 
   // 7b. Smooth GPU shader morphing between Conical Grape Bunch and Flavor Galaxy
   useFrame((_, delta) => {

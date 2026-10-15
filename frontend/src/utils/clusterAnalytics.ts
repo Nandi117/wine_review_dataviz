@@ -39,6 +39,41 @@ export interface RadarDimension {
   description: string;
 }
 
+export type AromaFamily =
+  | 'Berry & Dark Fruit'
+  | 'Tree & Citrus'
+  | 'Floral & Herbal'
+  | 'Spice & Oak'
+  | 'Earth & Mineral'
+  | 'Confectionery & Rich';
+
+export interface EnrichedAroma {
+  name: string;
+  weight: number;
+  family: AromaFamily;
+  familyColor: string;
+}
+
+export interface PalateLevelStat {
+  level: string;
+  count: number;
+  percentage: number;
+}
+
+export interface PalateAxisData {
+  axis: 'Acidity' | 'Tannins' | 'Body' | 'Oak';
+  dominantLevel: string;
+  dominantPercentage: number;
+  levels: PalateLevelStat[];
+}
+
+export interface PalateStructureMatrix {
+  acidity: PalateAxisData;
+  tannins: PalateAxisData;
+  body: PalateAxisData;
+  oak: PalateAxisData;
+}
+
 export interface ClusterBreakdownData {
   clusterId: number;
   totalWines: number;
@@ -48,7 +83,60 @@ export interface ClusterBreakdownData {
   topCountries: GeographicStat[];
   topAppellations: GeographicStat[];
   radarDimensions: RadarDimension[];
-  topAromas: { name: string; weight: number }[];
+  cellarBaselineDimensions: RadarDimension[];
+  topAromas: EnrichedAroma[];
+  palateStructure: PalateStructureMatrix;
+}
+
+/** Precomputed Cellar Average scores across all 129,971 wines */
+export const CELLAR_RADAR_BASELINE: Record<string, number> = {
+  Fruity: 95,
+  'Earthy & Mineral': 30,
+  'Herbal & Floral': 35,
+  'Spice & Oak': 55,
+  'Body & Richness': 24,
+  'Structure & Acid': 20,
+};
+
+/** Categorizes an aroma descriptor into UC Davis aroma wheel family */
+export function getAromaFamily(name: string): { family: AromaFamily; familyColor: string } {
+  const n = name.toLowerCase();
+  if (
+    n.includes('black') || n.includes('plum') || n.includes('cherry') ||
+    n.includes('berry') || n.includes('raspberry') || n.includes('strawberry') ||
+    n.includes('currant') || n.includes('cranberry') || n.includes('cassis')
+  ) {
+    return { family: 'Berry & Dark Fruit', familyColor: '#e056fd' };
+  }
+  if (
+    n.includes('apple') || n.includes('peach') || n.includes('citrus') ||
+    n.includes('lemon') || n.includes('lime') || n.includes('pear') ||
+    n.includes('melon') || n.includes('grapefruit') || n.includes('apricot') ||
+    n.includes('tropical') || n.includes('fruit')
+  ) {
+    return { family: 'Tree & Citrus', familyColor: '#f1c40f' };
+  }
+  if (
+    n.includes('herb') || n.includes('sage') || n.includes('thyme') ||
+    n.includes('mint') || n.includes('floral') || n.includes('flower') ||
+    n.includes('rose') || n.includes('violet') || n.includes('grass')
+  ) {
+    return { family: 'Floral & Herbal', familyColor: '#2ecc71' };
+  }
+  if (
+    n.includes('spice') || n.includes('pepper') || n.includes('clove') ||
+    n.includes('cinnamon') || n.includes('oak') || n.includes('toast') ||
+    n.includes('vanilla') || n.includes('cedar') || n.includes('smoke')
+  ) {
+    return { family: 'Spice & Oak', familyColor: '#e67e22' };
+  }
+  if (
+    n.includes('earth') || n.includes('mineral') || n.includes('stone') ||
+    n.includes('leather') || n.includes('mushroom') || n.includes('slate')
+  ) {
+    return { family: 'Earth & Mineral', familyColor: '#9b59b6' };
+  }
+  return { family: 'Confectionery & Rich', familyColor: '#e84393' };
 }
 
 // Sommelier Sensory Lexicon mapping for 6 Radar Axes
@@ -135,6 +223,22 @@ export function computeClusterBreakdown(
   let score90to94 = 0;
   let score95to100 = 0;
 
+  // Palate structure counters
+  let acidHigh = 0;
+  let acidMed = 0;
+  let acidLow = 0;
+
+  let tanninHigh = 0;
+  let tanninMed = 0;
+  let tanninLow = 0;
+
+  let bodyFull = 0;
+  let bodyMed = 0;
+  let bodyLight = 0;
+
+  let oakPresent = 0;
+  let oakAbsent = 0;
+
   const axisHits: Record<string, number> = {
     Fruity: 0,
     'Earthy & Mineral': 0,
@@ -190,7 +294,45 @@ export function computeClusterBreakdown(
       }
     }
 
-    // 5. Aroma Tags & Sensory Dimensions
+    // 5. Palate Structure Traits
+    const palate = wine.palate || wine.structure;
+    if (palate) {
+      const a = (palate.acidity || '').toLowerCase();
+      if (a === 'high' || a === 'crisp' || a === 'tangy' || a === 'bright' || a === 'racy' || a === 'zippy') {
+        acidHigh++;
+      } else if (a === 'medium' || a === 'balanced') {
+        acidMed++;
+      } else if (a === 'low' || a === 'soft') {
+        acidLow++;
+      }
+
+      const t = (palate.tannins || '').toLowerCase();
+      if (t === 'high' || t === 'firm' || t === 'grippy' || t === 'muscular' || t === 'tannic') {
+        tanninHigh++;
+      } else if (t === 'medium' || t === 'supple' || t === 'silky' || t === 'velvety' || t === 'smooth') {
+        tanninMed++;
+      } else if (t === 'low' || t === 'light' || t === 'soft' || t === 'mild') {
+        tanninLow++;
+      }
+
+      const b = (palate.body || '').toLowerCase();
+      if (b === 'full' || b === 'rich' || b === 'dense' || b === 'robust' || b === 'heavy' || b === 'bold') {
+        bodyFull++;
+      } else if (b === 'medium' || b === 'round') {
+        bodyMed++;
+      } else if (b === 'light' || b === 'lean' || b === 'delicate' || b === 'slender') {
+        bodyLight++;
+      }
+
+      const o = (palate.oak || '').toLowerCase();
+      if (o === 'present') {
+        oakPresent++;
+      } else if (o === 'absent') {
+        oakAbsent++;
+      }
+    }
+
+    // 6. Aroma Tags & Sensory Dimensions
     if (wine.aroma_tags && wine.aroma_tags.length > 0) {
       for (let t = 0; t < wine.aroma_tags.length; t++) {
         const tag = wine.aroma_tags[t].toLowerCase();
@@ -275,22 +417,117 @@ export function computeClusterBreakdown(
     };
   });
 
-  // Top Aromas: Use precomputed clusterMeta.aromas_top if available, or top tags
-  let topAromas: { name: string; weight: number }[] = [];
+  // Cellar Baseline Dimensions
+  const cellarBaselineDimensions: RadarDimension[] = Object.keys(SENSORY_AXES_KEYWORDS).map((axis) => ({
+    axis,
+    score: CELLAR_RADAR_BASELINE[axis] ?? 50,
+    description: AXIS_DESCRIPTIONS[axis] || '',
+  }));
+
+  // Enriched Top Aromas (UC Davis Aroma Wheel Families)
+  let rawAromaList: { name: string; weight: number }[] = [];
   if (clusterMeta?.aromas_top && clusterMeta.aromas_top.length > 0) {
-    topAromas = clusterMeta.aromas_top.slice(0, 8).map((name, idx) => ({
+    rawAromaList = clusterMeta.aromas_top.slice(0, 8).map((name, idx) => ({
       name,
-      // Decreasing relative weights for visual intensity
       weight: Math.round(95 - idx * 9),
     }));
   } else {
     const sortedTags = Array.from(aromaTagCounts.entries()).sort((a, b) => b[1] - a[1]);
     const maxTag = sortedTags[0]?.[1] || 1;
-    topAromas = sortedTags.slice(0, 8).map(([name, count]) => ({
+    rawAromaList = sortedTags.slice(0, 8).map(([name, count]) => ({
       name,
       weight: Math.round((count / maxTag) * 100),
     }));
   }
+
+  const topAromas: EnrichedAroma[] = rawAromaList.map((item) => {
+    const { family, familyColor } = getAromaFamily(item.name);
+    return {
+      name: item.name,
+      weight: item.weight,
+      family,
+      familyColor,
+    };
+  });
+
+  // Palate Structure Matrix
+  const totalAcidMentioned = Math.max(1, acidHigh + acidMed + acidLow);
+  const totalTanninMentioned = Math.max(1, tanninHigh + tanninMed + tanninLow);
+  const totalBodyMentioned = Math.max(1, bodyFull + bodyMed + bodyLight);
+  const totalOakMentioned = Math.max(1, oakPresent + oakAbsent);
+
+  const acidHighPct = Math.round((acidHigh / totalAcidMentioned) * 100);
+  const acidMedPct = Math.round((acidMed / totalAcidMentioned) * 100);
+  const acidLowPct = Math.round((acidLow / totalAcidMentioned) * 100);
+
+  const tanninHighPct = Math.round((tanninHigh / totalTanninMentioned) * 100);
+  const tanninMedPct = Math.round((tanninMed / totalTanninMentioned) * 100);
+  const tanninLowPct = Math.round((tanninLow / totalTanninMentioned) * 100);
+
+  const bodyFullPct = Math.round((bodyFull / totalBodyMentioned) * 100);
+  const bodyMedPct = Math.round((bodyMed / totalBodyMentioned) * 100);
+  const bodyLightPct = Math.round((bodyLight / totalBodyMentioned) * 100);
+
+  const oakPresentPct = Math.round((oakPresent / totalOakMentioned) * 100);
+  const oakAbsentPct = Math.round((oakAbsent / totalOakMentioned) * 100);
+
+  const dominantAcid = acidHighPct >= acidMedPct && acidHighPct >= acidLowPct
+    ? 'High / Vibrant'
+    : acidMedPct >= acidLowPct ? 'Medium / Crisp' : 'Low / Mellow';
+
+  const dominantTannin = tanninHighPct >= tanninMedPct && tanninHighPct >= tanninLowPct
+    ? 'High / Grippy'
+    : tanninMedPct >= tanninLowPct ? 'Medium / Silky' : 'Low / Soft';
+
+  const dominantBody = bodyFullPct >= bodyMedPct && bodyFullPct >= bodyLightPct
+    ? 'Full-Bodied'
+    : bodyMedPct >= bodyLightPct ? 'Medium-Bodied' : 'Light-Bodied';
+
+  const dominantOak = oakPresentPct >= 50
+    ? 'Toasted Oak'
+    : 'Minimal / Un-oaked';
+
+  const palateStructure: PalateStructureMatrix = {
+    acidity: {
+      axis: 'Acidity',
+      dominantLevel: dominantAcid,
+      dominantPercentage: Math.max(acidHighPct, acidMedPct, acidLowPct),
+      levels: [
+        { level: 'High', count: acidHigh, percentage: acidHighPct },
+        { level: 'Medium', count: acidMed, percentage: acidMedPct },
+        { level: 'Low', count: acidLow, percentage: acidLowPct },
+      ],
+    },
+    tannins: {
+      axis: 'Tannins',
+      dominantLevel: dominantTannin,
+      dominantPercentage: Math.max(tanninHighPct, tanninMedPct, tanninLowPct),
+      levels: [
+        { level: 'High', count: tanninHigh, percentage: tanninHighPct },
+        { level: 'Medium', count: tanninMed, percentage: tanninMedPct },
+        { level: 'Low', count: tanninLow, percentage: tanninLowPct },
+      ],
+    },
+    body: {
+      axis: 'Body',
+      dominantLevel: dominantBody,
+      dominantPercentage: Math.max(bodyFullPct, bodyMedPct, bodyLightPct),
+      levels: [
+        { level: 'Full', count: bodyFull, percentage: bodyFullPct },
+        { level: 'Medium', count: bodyMed, percentage: bodyMedPct },
+        { level: 'Light', count: bodyLight, percentage: bodyLightPct },
+      ],
+    },
+    oak: {
+      axis: 'Oak',
+      dominantLevel: dominantOak,
+      dominantPercentage: oakPresentPct >= 50 ? oakPresentPct : oakAbsentPct,
+      levels: [
+        { level: 'Present', count: oakPresent, percentage: oakPresentPct },
+        { level: 'Absent', count: oakAbsent, percentage: oakAbsentPct },
+      ],
+    },
+  };
 
   const result: ClusterBreakdownData = {
     clusterId,
@@ -301,7 +538,9 @@ export function computeClusterBreakdown(
     topCountries,
     topAppellations,
     radarDimensions,
+    cellarBaselineDimensions,
     topAromas,
+    palateStructure,
   };
 
   breakdownCache.set(clusterId, result);

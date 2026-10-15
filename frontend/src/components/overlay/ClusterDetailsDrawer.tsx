@@ -6,10 +6,11 @@
  * Displays:
  * - Macro Cluster Header (Color badge, Cluster ID, Title, Dominant Type, Population % & Count)
  * - Key Metrics Row (Average/Median Score, Average/Median Bottle Price)
- * - Sensory Aroma Profile (Spider/Radar Chart + TF-IDF Descriptors)
- * - Grape Varietals Composition (Dominant Variety + Proportional Progress Bar + Breakdown)
+ * - Palate Structure Matrix (Tactile gauges: Acidity, Tannins, Body, Oak presence)
+ * - Sensory Aroma Profile (Spider/Radar Chart with Cellar Baseline + Clickable Aroma Pills)
+ * - Grape Varietals Composition (Dominant Variety + Proportional Progress Bar + Click-to-Filter)
  * - Score & Price Tier Distributions
- * - Geographic Terroir (Leading Countries & Appellations)
+ * - Geographic Terroir (Leading Countries & Appellations with Click-to-Filter)
  */
 
 import React, { useMemo } from 'react';
@@ -21,6 +22,7 @@ import {
 import type { ClusterMeta, WineDataset } from '../../types/wine';
 import { SOMMELIER_PALETTE } from '../canvas/InstancedWines';
 import { computeClusterBreakdown } from '../../utils/clusterAnalytics';
+import { ClusterPalateMatrix } from './cluster/ClusterPalateMatrix';
 import { ClusterRadarChart } from './cluster/ClusterRadarChart';
 import { ClusterVarietalBreakdown } from './cluster/ClusterVarietalBreakdown';
 import { ClusterDistributionCharts } from './cluster/ClusterDistributionCharts';
@@ -33,6 +35,13 @@ export interface ClusterDetailsDrawerProps {
   cluster: ClusterMeta | null;
   dataset: WineDataset | null;
   className?: string;
+  // Interactive drill-down filtering props (Concepts C & E)
+  selectedAroma?: string | null;
+  onSelectAroma?: (aroma: string) => void;
+  selectedVariety?: string | null;
+  onSelectVariety?: (variety: string) => void;
+  selectedCountry?: string | null;
+  onSelectCountry?: (country: string) => void;
 }
 
 export const ClusterDetailsDrawer: React.FC<ClusterDetailsDrawerProps> = ({
@@ -41,6 +50,12 @@ export const ClusterDetailsDrawer: React.FC<ClusterDetailsDrawerProps> = ({
   cluster,
   dataset,
   className,
+  selectedAroma,
+  onSelectAroma,
+  selectedVariety,
+  onSelectVariety,
+  selectedCountry,
+  onSelectCountry,
 }) => {
   // Compute breakdown analytics memoized
   const breakdown = useMemo(() => {
@@ -150,29 +165,44 @@ export const ClusterDetailsDrawer: React.FC<ClusterDetailsDrawerProps> = ({
           </div>
         </div>
 
-        {/* 3. Sensory Aroma Spider / Radar Chart */}
-        {breakdown?.radarDimensions && (
+        {/* 3. Concept A: Palate Structure Matrix */}
+        {breakdown?.palateStructure && (
           <div className="border-t border-white/10 pt-4">
-            <ClusterRadarChart
-              dimensions={breakdown.radarDimensions}
-              topAromas={breakdown.topAromas}
+            <ClusterPalateMatrix
+              matrix={breakdown.palateStructure}
               accentColor={clusterColor}
             />
           </div>
         )}
 
-        {/* 4. Grape Varietals Composition */}
+        {/* 4. Concept B & C: Sensory Aroma Radar (Dual Baseline) & Clickable Aroma Pills */}
+        {breakdown?.radarDimensions && (
+          <div className="border-t border-white/10 pt-4">
+            <ClusterRadarChart
+              dimensions={breakdown.radarDimensions}
+              cellarBaseline={breakdown.cellarBaselineDimensions}
+              topAromas={breakdown.topAromas}
+              accentColor={clusterColor}
+              selectedAroma={selectedAroma}
+              onAromaClick={onSelectAroma}
+            />
+          </div>
+        )}
+
+        {/* 5. Concept E: Grape Varietals Composition (Clickable Drill-Down) */}
         {breakdown?.varieties && (
           <div className="border-t border-white/10 pt-4">
             <ClusterVarietalBreakdown
               varieties={breakdown.varieties}
               dominantVariety={cluster.grape_variety_dominant}
               accentColor={clusterColor}
+              selectedVariety={selectedVariety}
+              onSelectVariety={onSelectVariety}
             />
           </div>
         )}
 
-        {/* 5. Score Quality & Price Distributions */}
+        {/* 6. Score Quality & Price Distributions */}
         {breakdown?.scoreTiers && breakdown?.priceTiers && (
           <div className="border-t border-white/10 pt-4">
             <ClusterDistributionCharts
@@ -187,13 +217,15 @@ export const ClusterDetailsDrawer: React.FC<ClusterDetailsDrawerProps> = ({
           </div>
         )}
 
-        {/* 6. Geographic Terroir Origin */}
+        {/* 7. Concept E: Geographic Terroir Origin (Clickable Drill-Down) */}
         {breakdown?.topCountries && (
           <div className="border-t border-white/10 pt-4">
             <ClusterTerroirBreakdown
               topCountries={breakdown.topCountries}
               topAppellations={breakdown.topAppellations}
               accentColor={clusterColor}
+              selectedCountry={selectedCountry}
+              onSelectCountry={onSelectCountry}
             />
           </div>
         )}

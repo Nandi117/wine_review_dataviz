@@ -269,6 +269,10 @@ export interface FilterState {
   searchQuery: string;
   /** Toggle selective bloom glow on top-tier wines (points >= 92) */
   highScoreOnly: boolean;
+  /** Filter by specific grape variety (null indicates all varieties) */
+  selectedVariety?: string | null;
+  /** Filter by specific sommelier aroma descriptor (null indicates all aromas) */
+  selectedAroma?: string | null;
 }
 
 /**
@@ -282,6 +286,8 @@ export const DEFAULT_FILTER_STATE: FilterState = {
   selectedCountry: null,
   searchQuery: '',
   highScoreOnly: false,
+  selectedVariety: null,
+  selectedAroma: null,
 };
 
 // ============================================================================

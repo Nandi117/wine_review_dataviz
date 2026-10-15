@@ -352,7 +352,10 @@ export const WineScene: React.FC<WineSceneProps> = ({
       selectedCluster: filterState.selectedClusterId,
       selectedRegion: filterState.selectedRegionId,
       selectedCountry: filterState.selectedCountry,
+      selectedVariety: filterState.selectedVariety,
+      selectedAroma: filterState.selectedAroma,
       regionCountryMap,
+      wines: dataset.meta?.wines,
     };
 
     // If active wine itself is outside the active filter, do not draw splines
@@ -498,6 +501,9 @@ export const WineScene: React.FC<WineSceneProps> = ({
                 selectedCluster: selectedClusterId ?? filterState.selectedClusterId,
                 selectedRegion: filterState.selectedRegionId,
                 selectedCountry: filterState.selectedCountry,
+                selectedVariety: filterState.selectedVariety,
+                selectedAroma: filterState.selectedAroma,
+                wines: dataset.meta?.wines,
               }}
               hoveredIndex={activeWineId}
               neighborIndices={activeNeighborIndices}
