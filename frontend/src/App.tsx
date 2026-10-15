@@ -21,6 +21,10 @@ export const App: React.FC = () => {
   const [transitionDuration, setTransitionDuration] = useState<number>(3.0);
   const [autoRotate, setAutoRotate] = useState(true);
 
+  const handleToggleAutoRotate = useCallback((enabled?: boolean) => {
+    setAutoRotate((prev) => (typeof enabled === 'boolean' ? enabled : !prev));
+  }, []);
+
   const handleLayoutModeChange = useCallback((mode: LayoutMode) => {
     setLayoutMode(mode);
     // Smoothly re-center camera to overview when switching views
@@ -358,6 +362,7 @@ export const App: React.FC = () => {
         enableSpheres={true}
         enableSplines={true}
         autoRotate={autoRotate}
+        onAutoRotateChange={setAutoRotate}
         layoutMode={layoutMode}
         transitionDuration={transitionDuration}
       />
@@ -376,7 +381,7 @@ export const App: React.FC = () => {
         transitionDuration={transitionDuration}
         onTransitionDurationChange={setTransitionDuration}
         autoRotate={autoRotate}
-        onToggleAutoRotate={setAutoRotate}
+        onToggleAutoRotate={handleToggleAutoRotate}
         matchingCount={matchingCount}
         onOpenClusterDrawer={() => setIsClusterDrawerOpen(true)}
         isClusterDrawerOpen={isClusterDrawerOpen}

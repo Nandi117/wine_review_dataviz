@@ -267,17 +267,21 @@ export const ControlHUD: React.FC<ControlHUDProps> = ({
               {onToggleAutoRotate && (
                 <button
                   type="button"
-                  onClick={() => onToggleAutoRotate(!autoRotate)}
-                  title={autoRotate ? "Stop Auto-Rotation" : "Start Auto-Rotation"}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onToggleAutoRotate(!autoRotate);
+                  }}
+                  onPointerDown={(e) => e.stopPropagation()}
+                  title={autoRotate ? "Pause Auto-Rotation" : "Resume Auto-Rotation"}
                   className={cn(
-                    "flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-full border transition",
+                    "flex items-center gap-1 text-[10px] px-2.5 py-1 rounded-full border transition cursor-pointer select-none",
                     autoRotate 
-                      ? "border-[#e5c158]/50 text-[#e5c158] bg-[#251833]" 
+                      ? "border-[#e5c158]/50 text-[#e5c158] bg-[#251833] hover:bg-[#2e1d40]" 
                       : "border-white/10 text-[#a69aa8] hover:text-white hover:bg-white/5"
                   )}
                 >
                   {autoRotate ? <Pause className="h-2.5 w-2.5" /> : <Play className="h-2.5 w-2.5" />}
-                  <span>{autoRotate ? "Rotating" : "Paused"}</span>
+                  <span className="font-medium">{autoRotate ? "Rotating" : "Paused"}</span>
                 </button>
               )}
             </div>

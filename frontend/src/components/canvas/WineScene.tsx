@@ -46,6 +46,8 @@ export interface WineSceneProps {
   enableSplines?: boolean;
   /** Toggle for automatic turntable rotation */
   autoRotate?: boolean;
+  /** Callback when auto-rotation should change (e.g. user manually moves camera) */
+  onAutoRotateChange?: (autoRotate: boolean) => void;
   /** Stem body color (hex) */
   stemColor?: string;
   /** Layout transition duration in seconds (default: 2.8) */
@@ -142,16 +144,22 @@ interface ClusterCameraFocusProps {
   cameraFocusRequest?: { clusterId: number | null; timestamp: number } | null;
   clusterCount: number;
   layoutMode: LayoutMode;
+  autoRotate: boolean;
+  onAutoRotateChange?: (autoRotate: boolean) => void;
   controlsRef: React.RefObject<OrbitControlsImpl | null>;
   initialCameraPosition: [number, number, number];
+  onCameraReady?: () => void;
 }
 
 const ClusterCameraFocus: React.FC<ClusterCameraFocusProps> = ({
   cameraFocusRequest,
   clusterCount,
   layoutMode,
+  autoRotate,
+  onAutoRotateChange,
   controlsRef,
   initialCameraPosition,
+  onCameraReady,
 }) => {
   const { camera } = useThree();
   const centers = useMemo(() => computeClusterCenters(clusterCount), [clusterCount]);
@@ -168,15 +176,17 @@ const ClusterCameraFocus: React.FC<ClusterCameraFocusProps> = ({
     if (!controls) return;
 
     const handleUserInteraction = () => {
-      // If user starts dragging/orbiting/zooming, immediately abort any scripted transition
+      // If user starts dragging/orbiting/zooming, immediately abort scripted transition
+      // and pause auto-rotation so it doesn't fight the user's manual navigation
       isTransitioning.current = false;
+      onAutoRotateChange?.(false);
     };
 
     controls.addEventListener('start', handleUserInteraction);
     return () => {
       controls.removeEventListener('start', handleUserInteraction);
     };
-  }, [controlsRef]);
+  }, [controlsRef, onAutoRotateChange]);
 
   useEffect(() => {
     // Only animate camera when an explicit new focus request was dispatched
@@ -220,18 +230,30 @@ const ClusterCameraFocus: React.FC<ClusterCameraFocusProps> = ({
 
       isTransitioning.current = true;
     } else if (clusterId === null) {
-      // Reset back to overview
-      targetLookAt.current.set(0, 0, 0);
-      targetCamPos.current.set(...initialCameraPosition);
+      // Smoothly re-center camera to optimal overview vantage point
+      if (layoutMode === 'galaxy') {
+        // High-angle perspective looking down upon the galactic disc and arms
+        targetLookAt.current.set(0, 0, 0);
+        targetCamPos.current.set(0, 175, 230);
+      } else {
+        // Direct, upright majestic frontal angle on the inverted grape cone
+        targetLookAt.current.set(0, 15, 0);
+        targetCamPos.current.set(0, 25, 290);
+      }
       isTransitioning.current = true;
     }
-  }, [cameraFocusRequest, centers, galaxyCentersFlat, clusterCount, layoutMode, initialCameraPosition]);
+  }, [cameraFocusRequest, centers, galaxyCentersFlat, clusterCount, layoutMode]);
 
   useFrame((_, delta) => {
     if (!isTransitioning.current) return;
 
+    // Temporarily pause auto-rotation while smoothly transitioning camera
+    if (controlsRef.current && controlsRef.current.autoRotate) {
+      controlsRef.current.autoRotate = false;
+    }
+
     // Smooth exponential damping lerp (independent of framerate)
-    const t = 1.0 - Math.exp(-delta * 4.5);
+    const t = 1.0 - Math.exp(-delta * 4.2);
 
     camera.position.lerp(targetCamPos.current, t);
 
@@ -240,16 +262,18 @@ const ClusterCameraFocus: React.FC<ClusterCameraFocusProps> = ({
       controlsRef.current.update();
     }
 
-    // Check convergence to stop lerp calculation
+    // Check convergence to complete camera glide and notify that camera is ready
     const distCam = camera.position.distanceTo(targetCamPos.current);
     const distLook = controlsRef.current ? controlsRef.current.target.distanceTo(targetLookAt.current) : 0;
-    if (distCam < 0.35 && distLook < 0.35) {
+    if (distCam < 0.8 && distLook < 0.8) {
       camera.position.copy(targetCamPos.current);
       if (controlsRef.current) {
         controlsRef.current.target.copy(targetLookAt.current);
         controlsRef.current.update();
+        controlsRef.current.autoRotate = autoRotate;
       }
       isTransitioning.current = false;
+      onCameraReady?.();
     }
   });
 
@@ -260,16 +284,19 @@ const ClusterCameraFocus: React.FC<ClusterCameraFocusProps> = ({
  * Layout Transition Director
  * Synchronizes layout transition clock (0.0: galaxy, 1.0: grape bunch) across
  * InstancedWines, GrapeStem, and ClusterSpheres at 60 FPS.
+ * Waits for the camera to smoothly glide to position before triggering vertex morphing.
  */
 interface LayoutTransitionDirectorProps {
   layoutMode: LayoutMode;
   transitionDuration?: number;
+  canStartTransition?: boolean;
   onProgressUpdate: (progress: number) => void;
 }
 
 const LayoutTransitionDirector: React.FC<LayoutTransitionDirectorProps> = ({
   layoutMode,
   transitionDuration = 3.0,
+  canStartTransition = true,
   onProgressUpdate,
 }) => {
   const currentProgress = useRef(layoutMode === 'galaxy' ? 0.0 : 1.0);
@@ -290,8 +317,9 @@ const LayoutTransitionDirector: React.FC<LayoutTransitionDirectorProps> = ({
     active: false,
   });
 
-  // When layoutMode changes or targetVal doesn't match targetProgress
+  // When layoutMode changes or targetVal doesn't match targetProgress, wait for camera readiness
   useEffect(() => {
+    if (!canStartTransition) return;
     const current = currentProgress.current;
     if (Math.abs(current - targetProgress) > 0.0001) {
       // Scale duration proportionally if transition was reversed mid-flight
@@ -304,7 +332,7 @@ const LayoutTransitionDirector: React.FC<LayoutTransitionDirectorProps> = ({
         active: true,
       };
     }
-  }, [layoutMode, targetProgress, transitionDuration]);
+  }, [layoutMode, targetProgress, transitionDuration, canStartTransition]);
 
   useFrame((_, delta) => {
     if (!animState.current.active) return;
@@ -372,11 +400,12 @@ export const WineScene: React.FC<WineSceneProps> = ({
   enableSpheres = true,
   enableSplines = true,
   autoRotate = true,
+  onAutoRotateChange,
   stemColor,
   transitionDuration = 3.0,
   showStats = false,
-  // Baseline vertical frustum coverage: initialCameraPosition = [0, 25, 320]
-  initialCameraPosition = [238.4, -123.3, -193.8],
+  // Baseline vertical frustum coverage: initialCameraPosition = [0, 25, 290]
+  initialCameraPosition = [0, 25, 290],
   children,
 }) => {
   // Cluster count and metadata
@@ -388,6 +417,26 @@ export const WineScene: React.FC<WineSceneProps> = ({
 
   // Reference to OrbitControls for smooth camera animations
   const controlsRef = useRef<OrbitControlsImpl | null>(null);
+
+  // Camera-synchronized layout transition gate:
+  // When layoutMode changes, we let the camera smoothly glide to overview first, then start layout morphing
+  const [canStartLayoutTransition, setCanStartLayoutTransition] = useState<boolean>(true);
+
+  // Fallback timer: ensure layout transition never gets stuck if camera was already at target
+  useEffect(() => {
+    setCanStartLayoutTransition(false);
+    const timer = setTimeout(() => {
+      setCanStartLayoutTransition(true);
+    }, 700);
+    return () => clearTimeout(timer);
+  }, [layoutMode]);
+
+  // Imperatively keep OrbitControls.autoRotate strictly in sync with autoRotate prop
+  useEffect(() => {
+    if (controlsRef.current) {
+      controlsRef.current.autoRotate = autoRotate;
+    }
+  }, [autoRotate]);
 
   // Store precomputed 3D world positions shared by InstancedWines for NeighborSplines
   const [worldPositions, setWorldPositions] = useState<Float32Array | null>(null);
@@ -542,19 +591,23 @@ export const WineScene: React.FC<WineSceneProps> = ({
           }}
         />
 
-        {/* Smooth camera focus on selected cluster (only triggered from controller on the left) */}
+        {/* Smooth camera focus on selected cluster (or overview on layout switch) */}
         <ClusterCameraFocus
           cameraFocusRequest={cameraFocusRequest}
           clusterCount={clusterCount}
           layoutMode={layoutMode}
+          autoRotate={autoRotate}
+          onAutoRotateChange={onAutoRotateChange}
           controlsRef={controlsRef}
           initialCameraPosition={initialCameraPosition}
+          onCameraReady={() => setCanStartLayoutTransition(true)}
         />
 
         {/* Synchronized 60 FPS layout transition director (Galaxy <-> Grape Bunch) */}
         <LayoutTransitionDirector
           layoutMode={layoutMode}
           transitionDuration={transitionDuration}
+          canStartTransition={canStartLayoutTransition}
           onProgressUpdate={setTransitionProgress}
         />
 
