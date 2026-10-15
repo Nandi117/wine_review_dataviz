@@ -137,11 +137,24 @@ const SelectiveBloomPass: React.FC<SelectiveBloomPassProps> = ({ enabled }) => {
   );
 };
 
+export const BUNCH_DEFAULT_CAM: [number, number, number] = [0, 25, 290];
+export const BUNCH_DEFAULT_LOOKAT: [number, number, number] = [0, 15, 0];
+export const GALAXY_DEFAULT_CAM: [number, number, number] = [0, 175, 230];
+export const GALAXY_DEFAULT_LOOKAT: [number, number, number] = [0, 0, 0];
+
+export interface CameraGlideTarget {
+  pos: [number, number, number];
+  lookAt: [number, number, number];
+  id: number;
+}
+
 /**
- * Smoothly animates camera and OrbitControls target to focus on selected cluster
+ * Smoothly animates camera and OrbitControls target to focus on selected cluster or view vantage point
  */
 interface ClusterCameraFocusProps {
   cameraFocusRequest?: { clusterId: number | null; timestamp: number } | null;
+  cameraGlideTarget?: CameraGlideTarget | null;
+  onCameraGlideArrived?: (id: number) => void;
   clusterCount: number;
   layoutMode: LayoutMode;
   autoRotate: boolean;
@@ -153,6 +166,8 @@ interface ClusterCameraFocusProps {
 
 const ClusterCameraFocus: React.FC<ClusterCameraFocusProps> = ({
   cameraFocusRequest,
+  cameraGlideTarget,
+  onCameraGlideArrived,
   clusterCount,
   layoutMode,
   autoRotate,
@@ -169,6 +184,8 @@ const ClusterCameraFocus: React.FC<ClusterCameraFocusProps> = ({
   const targetLookAt = useRef<THREE.Vector3>(new THREE.Vector3(0, 0, 0));
   const isTransitioning = useRef<boolean>(false);
   const lastRequestId = useRef<number | null>(null);
+  const lastGlideId = useRef<number | null>(null);
+  const activeGlideId = useRef<number | null>(null);
 
   // Stop automated lerping immediately whenever the user interacts with the camera controls
   useEffect(() => {
@@ -179,6 +196,7 @@ const ClusterCameraFocus: React.FC<ClusterCameraFocusProps> = ({
       // If user starts dragging/orbiting/zooming, immediately abort scripted transition
       // and pause auto-rotation so it doesn't fight the user's manual navigation
       isTransitioning.current = false;
+      activeGlideId.current = null;
       onAutoRotateChange?.(false);
     };
 
@@ -188,11 +206,42 @@ const ClusterCameraFocus: React.FC<ClusterCameraFocusProps> = ({
     };
   }, [controlsRef, onAutoRotateChange]);
 
+  // Handle orchestrated 3-stage camera glide targets
   useEffect(() => {
-    // Only animate camera when an explicit new focus request was dispatched
+    if (!cameraGlideTarget) return;
+    if (cameraGlideTarget.id === lastGlideId.current) return;
+    lastGlideId.current = cameraGlideTarget.id;
+    activeGlideId.current = cameraGlideTarget.id;
+
+    targetCamPos.current.set(...cameraGlideTarget.pos);
+    targetLookAt.current.set(...cameraGlideTarget.lookAt);
+
+    // If camera is already very close to target (within 1.2 units), complete immediately
+    const distCam = camera.position.distanceTo(targetCamPos.current);
+    const distLook = controlsRef.current ? controlsRef.current.target.distanceTo(targetLookAt.current) : 0;
+    if (distCam < 1.2 && distLook < 1.2) {
+      camera.position.copy(targetCamPos.current);
+      if (controlsRef.current) {
+        controlsRef.current.target.copy(targetLookAt.current);
+        controlsRef.current.update();
+        controlsRef.current.autoRotate = autoRotate;
+      }
+      isTransitioning.current = false;
+      const arrivedId = cameraGlideTarget.id;
+      activeGlideId.current = null;
+      onCameraGlideArrived?.(arrivedId);
+      return;
+    }
+
+    isTransitioning.current = true;
+  }, [cameraGlideTarget, onCameraGlideArrived, camera, autoRotate]);
+
+  // Handle explicit cluster click / reset requests
+  useEffect(() => {
     if (!cameraFocusRequest) return;
     if (cameraFocusRequest.timestamp === lastRequestId.current) return;
     lastRequestId.current = cameraFocusRequest.timestamp;
+    activeGlideId.current = null;
 
     const { clusterId } = cameraFocusRequest;
 
@@ -232,13 +281,11 @@ const ClusterCameraFocus: React.FC<ClusterCameraFocusProps> = ({
     } else if (clusterId === null) {
       // Smoothly re-center camera to optimal overview vantage point
       if (layoutMode === 'galaxy') {
-        // High-angle perspective looking down upon the galactic disc and arms
-        targetLookAt.current.set(0, 0, 0);
-        targetCamPos.current.set(0, 175, 230);
+        targetLookAt.current.set(...GALAXY_DEFAULT_LOOKAT);
+        targetCamPos.current.set(...GALAXY_DEFAULT_CAM);
       } else {
-        // Direct, upright majestic frontal angle on the inverted grape cone
-        targetLookAt.current.set(0, 15, 0);
-        targetCamPos.current.set(0, 25, 290);
+        targetLookAt.current.set(...BUNCH_DEFAULT_LOOKAT);
+        targetCamPos.current.set(...BUNCH_DEFAULT_CAM);
       }
       isTransitioning.current = true;
     }
@@ -273,6 +320,11 @@ const ClusterCameraFocus: React.FC<ClusterCameraFocusProps> = ({
         controlsRef.current.autoRotate = autoRotate;
       }
       isTransitioning.current = false;
+      if (activeGlideId.current !== null) {
+        const id = activeGlideId.current;
+        activeGlideId.current = null;
+        onCameraGlideArrived?.(id);
+      }
       onCameraReady?.();
     }
   });
@@ -291,6 +343,8 @@ interface LayoutTransitionDirectorProps {
   transitionDuration?: number;
   canStartTransition?: boolean;
   onProgressUpdate: (progress: number) => void;
+  onTransitionThreshold?: () => void;
+  onTransitionComplete?: () => void;
 }
 
 const LayoutTransitionDirector: React.FC<LayoutTransitionDirectorProps> = ({
@@ -298,6 +352,8 @@ const LayoutTransitionDirector: React.FC<LayoutTransitionDirectorProps> = ({
   transitionDuration = 3.0,
   canStartTransition = true,
   onProgressUpdate,
+  onTransitionThreshold,
+  onTransitionComplete,
 }) => {
   const currentProgress = useRef(layoutMode === 'galaxy' ? 0.0 : 1.0);
   const targetProgress = layoutMode === 'galaxy' ? 0.0 : 1.0;
@@ -309,12 +365,14 @@ const LayoutTransitionDirector: React.FC<LayoutTransitionDirectorProps> = ({
     elapsed: number;
     duration: number;
     active: boolean;
+    thresholdFired: boolean;
   }>({
     startVal: currentProgress.current,
     targetVal: targetProgress,
     elapsed: 0,
     duration: transitionDuration,
     active: false,
+    thresholdFired: false,
   });
 
   // When layoutMode changes or targetVal doesn't match targetProgress, wait for camera readiness
@@ -330,6 +388,7 @@ const LayoutTransitionDirector: React.FC<LayoutTransitionDirectorProps> = ({
         elapsed: 0,
         duration: Math.max(0.2, transitionDuration * distanceFraction),
         active: true,
+        thresholdFired: false,
       };
     }
   }, [layoutMode, targetProgress, transitionDuration, canStartTransition]);
@@ -340,6 +399,13 @@ const LayoutTransitionDirector: React.FC<LayoutTransitionDirectorProps> = ({
     animState.current.elapsed += delta;
     const { startVal, targetVal, elapsed, duration } = animState.current;
     const linearT = Math.min(1.0, elapsed / duration);
+
+    // Threshold fired when layout animation is ~72% complete (clusters settling into place)
+    // Triggers Stage 3: Camera smoothly gliding to the next view's default perspective
+    if (linearT >= 0.72 && !animState.current.thresholdFired) {
+      animState.current.thresholdFired = true;
+      onTransitionThreshold?.();
+    }
 
     // Smooth cubic in-out easing
     const easedT =
@@ -355,6 +421,7 @@ const LayoutTransitionDirector: React.FC<LayoutTransitionDirectorProps> = ({
       currentProgress.current = targetVal;
       onProgressUpdate(targetVal);
       animState.current.active = false;
+      onTransitionComplete?.();
     }
   });
 
@@ -418,17 +485,49 @@ export const WineScene: React.FC<WineSceneProps> = ({
   // Reference to OrbitControls for smooth camera animations
   const controlsRef = useRef<OrbitControlsImpl | null>(null);
 
-  // Camera-synchronized layout transition gate:
-  // When layoutMode changes, we let the camera smoothly glide to overview first, then start layout morphing
+  // 3-Stage Layout & Camera Transition Orchestrator:
+  // Step 1: When view changes, freeze layout morphing and smoothly glide camera to the CURRENT view's default overview.
+  // Step 2: As soon as camera arrives, start layout morphing (clusters assemble/disperse, stem draws/retracts).
+  // Step 3: When layout reaches ~72% (clusters settling into place), smoothly glide camera to the NEXT view's default overview.
   const [canStartLayoutTransition, setCanStartLayoutTransition] = useState<boolean>(true);
+  const [cameraGlideTarget, setCameraGlideTarget] = useState<CameraGlideTarget | null>(null);
 
-  // Fallback timer: ensure layout transition never gets stuck if camera was already at target
+  const prevLayoutModeRef = useRef<LayoutMode>(layoutMode);
+  const step1TargetIdRef = useRef<number>(0);
+  const step3TargetIdRef = useRef<number>(0);
+
   useEffect(() => {
+    // Only trigger sequence if layoutMode genuinely switches
+    if (layoutMode === prevLayoutModeRef.current) return;
+    const fromMode = prevLayoutModeRef.current;
+    prevLayoutModeRef.current = layoutMode;
+
+    // STEP 1: Freeze layout morphing, glide camera smoothly to CURRENT view's default overview
     setCanStartLayoutTransition(false);
-    const timer = setTimeout(() => {
+    const fromPos = fromMode === 'galaxy' ? GALAXY_DEFAULT_CAM : BUNCH_DEFAULT_CAM;
+    const fromLook = fromMode === 'galaxy' ? GALAXY_DEFAULT_LOOKAT : BUNCH_DEFAULT_LOOKAT;
+    const id = Date.now();
+    step1TargetIdRef.current = id;
+    setCameraGlideTarget({ pos: fromPos, lookAt: fromLook, id });
+  }, [layoutMode]);
+
+  const handleCameraGlideArrived = React.useCallback((id: number) => {
+    if (id === step1TargetIdRef.current) {
+      // Arrived at current view default vantage point -> trigger STEP 2: start layout morphing!
       setCanStartLayoutTransition(true);
-    }, 700);
-    return () => clearTimeout(timer);
+    } else if (id === step3TargetIdRef.current) {
+      // Arrived at next view default vantage point -> 3-stage sequence complete!
+      setCameraGlideTarget(null);
+    }
+  }, []);
+
+  const handleTransitionThreshold = React.useCallback(() => {
+    // Layout morph reached ~72% (clusters almost settled) -> trigger STEP 3: glide camera to next view's default!
+    const toPos = layoutMode === 'galaxy' ? GALAXY_DEFAULT_CAM : BUNCH_DEFAULT_CAM;
+    const toLook = layoutMode === 'galaxy' ? GALAXY_DEFAULT_LOOKAT : BUNCH_DEFAULT_LOOKAT;
+    const id = Date.now() + 1;
+    step3TargetIdRef.current = id;
+    setCameraGlideTarget({ pos: toPos, lookAt: toLook, id });
   }, [layoutMode]);
 
   // Imperatively keep OrbitControls.autoRotate strictly in sync with autoRotate prop
@@ -591,9 +690,11 @@ export const WineScene: React.FC<WineSceneProps> = ({
           }}
         />
 
-        {/* Smooth camera focus on selected cluster (or overview on layout switch) */}
+        {/* Smooth camera focus on selected cluster or orchestrated view vantage point */}
         <ClusterCameraFocus
           cameraFocusRequest={cameraFocusRequest}
+          cameraGlideTarget={cameraGlideTarget}
+          onCameraGlideArrived={handleCameraGlideArrived}
           clusterCount={clusterCount}
           layoutMode={layoutMode}
           autoRotate={autoRotate}
@@ -609,6 +710,7 @@ export const WineScene: React.FC<WineSceneProps> = ({
           transitionDuration={transitionDuration}
           canStartTransition={canStartLayoutTransition}
           onProgressUpdate={setTransitionProgress}
+          onTransitionThreshold={handleTransitionThreshold}
         />
 
         <Suspense fallback={<SceneLoadingIndicator />}>

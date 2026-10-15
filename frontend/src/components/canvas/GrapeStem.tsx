@@ -148,19 +148,43 @@ export const GrapeStem: React.FC<GrapeStemProps> = ({
       const tAttach = Math.max(0, Math.min(1, (130 - center.y) / 210));
       const start = trunkCurve.getPoint(tAttach);
 
+      // Direction from cluster center outward towards attachment point on the trunk
       const dirToStart = new THREE.Vector3().subVectors(start, centerVec).normalize();
-      const target = centerVec.clone().add(dirToStart.clone().multiplyScalar(23.5));
 
-      const dist = start.distanceTo(target);
-      const control = new THREE.Vector3().addVectors(start, target).multiplyScalar(0.5);
-      control.y -= dist * 0.25;
+      // Branch curve extends cleanly into the cluster sphere (radius 24.0) to depth 21.5
+      // This ensures the tube passes all the way through the cap with zero gap
+      const targetInside = centerVec.clone().add(dirToStart.clone().multiplyScalar(21.5));
 
-      const curve = new THREE.QuadraticBezierCurve3(start, control, target);
+      const dist = start.distanceTo(targetInside);
+      const control = new THREE.Vector3().addVectors(start, targetInside).multiplyScalar(0.5);
+      control.addScaledVector(dirToStart, dist * 0.12);
+      control.y -= dist * 0.18; // Natural grape bunch branch sag
 
-      const capPosition = target.clone().add(dirToStart.clone().multiplyScalar(1.5));
+      const curve = new THREE.QuadraticBezierCurve3(start, control, targetInside);
+
+      // Tangent-aligned botanical receptacle cap:
+      // Binary search along the curve near the end to locate the exact point where
+      // the tube crosses the cluster sphere boundary (distance ~24.4 from centerVec).
+      let low = 0.75, high = 1.0;
+      for (let iter = 0; iter < 14; iter++) {
+        const mid = (low + high) * 0.5;
+        const d = curve.getPoint(mid).distanceTo(centerVec);
+        if (d > 24.4) {
+          low = mid;
+        } else {
+          high = mid;
+        }
+      }
+      const tCap = (low + high) * 0.5;
+
+      // Cap is placed precisely on the curve centerline
+      const capPosition = curve.getPoint(tCap);
+      const tubeTangent = curve.getTangent(tCap).normalize();
+
+      // Orient cap cylinder axis along -tubeTangent (top neck faces back along tube, base faces cluster)
       const capQuaternion = new THREE.Quaternion().setFromUnitVectors(
         new THREE.Vector3(0, 1, 0),
-        dirToStart
+        tubeTangent.clone().negate()
       );
 
       return { curve, tAttach, capPosition, capQuaternion };
@@ -253,8 +277,35 @@ export const GrapeStem: React.FC<GrapeStemProps> = ({
   tailMaterial.uniforms.uAlphaMultiplier.value = stemFade * tailProgress;
   tailMaterial.depthWrite = stemFade >= 0.95;
 
-  // Shared end cap and receptacle geometries
-  const capGeometry = useMemo(() => new THREE.CylinderGeometry(1.5, 3.8, 3.0, 32), []);
+  // Unified cap material with matching unlit fresnel shader to ensure 100% color/lighting parity with stem
+  const capMaterial = useMemo(() => {
+    return new THREE.ShaderMaterial({
+      vertexShader: STEM_CAP_VERTEX_SHADER,
+      fragmentShader: STEM_CAP_FRAGMENT_SHADER,
+      uniforms: {
+        uColor: { value: new THREE.Color(color) },
+        uScale: { value: 1.0 },
+        uBaseAlpha: { value: 1.0 },
+        uFresnelAlpha: { value: 0.0 },
+        uFresnelPower: { value: 2.2 },
+        uGlowIntensity: { value: 1.4 },
+        uAlphaMultiplier: { value: stemFade },
+      },
+      transparent: true,
+      depthWrite: true,
+      blending: THREE.NormalBlending,
+      side: THREE.DoubleSide,
+    });
+  }, []);
+
+  capMaterial.uniforms.uColor.value.set(color);
+  capMaterial.uniforms.uAlphaMultiplier.value = stemFade;
+  capMaterial.depthWrite = stemFade >= 0.95;
+
+  // Botanical flared receptacle cap geometry:
+  // Narrow neck (radius 1.58) hugs the tube (radius 1.50) with zero gap
+  // Flared base (radius 3.8) embeds flush into the cluster sphere
+  const capGeometry = useMemo(() => new THREE.CylinderGeometry(1.58, 3.8, 2.6, 32), []);
   const trunkCapGeometry = useMemo(() => new THREE.SphereGeometry(4.5, 32, 32), []);
 
   // Top crown cap scales in with the trunk, but collapses early when retracting
@@ -282,15 +333,8 @@ export const GrapeStem: React.FC<GrapeStemProps> = ({
           position={trunkStart}
           scale={[crownCapScale, crownCapScale, crownCapScale]}
           renderOrder={1}
-        >
-          <meshStandardMaterial
-            color={color}
-            roughness={0.7}
-            metalness={0.1}
-            transparent={true}
-            opacity={stemFade}
-          />
-        </mesh>
+          material={capMaterial}
+        />
       )}
 
       {bottomCapScale > 0.001 && (
@@ -299,15 +343,8 @@ export const GrapeStem: React.FC<GrapeStemProps> = ({
           position={trunkEnd}
           scale={[bottomCapScale, bottomCapScale, bottomCapScale]}
           renderOrder={1}
-        >
-          <meshStandardMaterial
-            color={color}
-            roughness={0.7}
-            metalness={0.1}
-            transparent={true}
-            opacity={stemFade}
-          />
-        </mesh>
+          material={capMaterial}
+        />
       )}
 
       {/* Branches and Receptacle Caps */}
@@ -332,6 +369,7 @@ export const GrapeStem: React.FC<GrapeStemProps> = ({
             branchProgress={branchProgress}
             capProgress={capProgress}
             capGeometry={capGeometry}
+            capMaterial={capMaterial}
             color={color}
             stemFade={stemFade}
           />
@@ -348,6 +386,7 @@ interface BranchItemProps {
   branchProgress: number;
   capProgress: number;
   capGeometry: THREE.CylinderGeometry;
+  capMaterial: THREE.ShaderMaterial;
   color: string;
   stemFade: number;
 }
@@ -359,6 +398,7 @@ const BranchItem: React.FC<BranchItemProps> = ({
   branchProgress,
   capProgress,
   capGeometry,
+  capMaterial,
   color,
   stemFade,
 }) => {
@@ -404,15 +444,8 @@ const BranchItem: React.FC<BranchItemProps> = ({
           quaternion={quaternion}
           scale={[capProgress * stemFade, capProgress * stemFade, capProgress * stemFade]}
           renderOrder={1}
-        >
-          <meshStandardMaterial
-            color={color}
-            roughness={0.7}
-            metalness={0.1}
-            transparent={true}
-            opacity={stemFade}
-          />
-        </mesh>
+          material={capMaterial}
+        />
       )}
     </group>
   );

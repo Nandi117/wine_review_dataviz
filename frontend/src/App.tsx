@@ -27,8 +27,6 @@ export const App: React.FC = () => {
 
   const handleLayoutModeChange = useCallback((mode: LayoutMode) => {
     setLayoutMode(mode);
-    // Smoothly re-center camera to overview when switching views
-    setCameraFocusRequest({ clusterId: null, timestamp: Date.now() });
   }, []);
 
   // Selection and hover states
