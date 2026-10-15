@@ -137,7 +137,7 @@ const SelectiveBloomPass: React.FC<SelectiveBloomPassProps> = ({ enabled }) => {
   );
 };
 
-export const BUNCH_DEFAULT_CAM: [number, number, number] = [0, 25, 290];
+export const BUNCH_DEFAULT_CAM: [number, number, number] = [0, 25, 320];
 export const BUNCH_DEFAULT_LOOKAT: [number, number, number] = [0, 15, 0];
 export const GALAXY_DEFAULT_CAM: [number, number, number] = [0, 175, 230];
 export const GALAXY_DEFAULT_LOOKAT: [number, number, number] = [0, 0, 0];
@@ -471,8 +471,8 @@ export const WineScene: React.FC<WineSceneProps> = ({
   stemColor,
   transitionDuration = 3.0,
   showStats = false,
-  // Baseline vertical frustum coverage: initialCameraPosition = [0, 25, 290]
-  initialCameraPosition = [0, 25, 290],
+  // Baseline vertical frustum coverage: initialCameraPosition = [0, 25, 320]
+  initialCameraPosition = [0, 25, 320],
   children,
 }) => {
   // Cluster count and metadata
