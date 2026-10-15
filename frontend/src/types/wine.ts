@@ -179,6 +179,19 @@ export interface WineDetail {
   description: string;
   /** Aroma lexicon wheel descriptors matched in review */
   aroma_tags: string[];
+  /** Grounded sommelier palate structure traits */
+  palate?: {
+    acidity?: string;
+    tannins?: string;
+    body?: string;
+    oak?: string;
+  };
+  structure?: {
+    acidity?: string;
+    tannins?: string;
+    body?: string;
+    oak?: string;
+  };
 }
 
 /**
@@ -274,6 +287,13 @@ export const DEFAULT_FILTER_STATE: FilterState = {
 // ============================================================================
 // Conical Geometry & Scene Contracts (Milestone 3 & 4)
 // ============================================================================
+
+/**
+ * 3D Visualization layout mode:
+ * - 'bunch': Iconic Inverted Fibonacci Conical Spiral ("Grape Bunch" macro clusters)
+ * - 'galaxy': Global Continuous 3D Topological Manifold ("Flavor Galaxy" landscape)
+ */
+export type LayoutMode = 'bunch' | 'galaxy';
 
 /**
  * Conical spiral macro cluster geometry positioning in world space.

@@ -45,16 +45,23 @@ _MODEL_CACHE: Dict[str, Any] = {}
 # 1. Canonical Sensory String Builder (R2 Requirement)
 # ---------------------------------------------------------------------------
 
-def build_canonical_sensory_string(variety: str, profile: Union[Dict[str, Any], Any]) -> str:
+def build_canonical_sensory_string(
+    variety: str,
+    profile: Union[Dict[str, Any], Any],
+    include_variety: bool = False,
+) -> str:
     """
     Transforms structured sensory extraction facts into a standardized prompt string,
     completely eliminating critic stylometrics, syntax templates, and reviewer bias.
 
-    Format Contract:
+    Pure Sensory Format Contract (Default):
+        "Aromas: {aromas_str}. Palate: {structure_str}."
+
+    Varietal-Anchored Contract (Optional):
         "Varietal: {variety}. Aromas: {aromas_str}. Palate: {structure_str}."
 
     Fallback Contract (for ~7.8% non-evaluative / aroma-less reviews):
-        "Wine style: {variety}. Profile: balanced everyday wine with neutral fruit."
+        "Profile: balanced everyday wine with neutral fruit."
 
     Args:
         variety: Grape variety name (e.g., 'Cabernet Sauvignon', 'Chardonnay').
@@ -64,6 +71,7 @@ def build_canonical_sensory_string(variety: str, profile: Union[Dict[str, Any], 
                  - tannins: Literal["low", "medium", "high", "not_mentioned"]
                  - body: Literal["light", "medium", "full", "not_mentioned"]
                  - oak: Literal["present", "absent", "not_mentioned"]
+        include_variety: If True, prefixes 'Varietal: {variety}.'. Default False (Pure Sensory).
 
     Returns:
         Standardized canonical sensory string.
@@ -120,7 +128,9 @@ def build_canonical_sensory_string(variety: str, profile: Union[Dict[str, Any], 
         and oak in ("not_mentioned", "")
     )
     if has_no_aromas and has_no_palate:
-        return f"Wine style: {variety_clean}. Profile: balanced everyday wine with neutral fruit."
+        if include_variety:
+            return f"Wine style: {variety_clean}. Profile: balanced everyday wine with neutral fruit."
+        return "Profile: balanced everyday wine with neutral fruit."
 
     # Aromas clause
     aromas_str = ", ".join(clean_aromas) if clean_aromas else "subtle fruit"
@@ -140,7 +150,9 @@ def build_canonical_sensory_string(variety: str, profile: Union[Dict[str, Any], 
 
     structure_str = ", ".join(traits) if traits else "balanced structure"
 
-    return f"Varietal: {variety_clean}. Aromas: {aromas_str}. Palate: {structure_str}."
+    if include_variety:
+        return f"Varietal: {variety_clean}. Aromas: {aromas_str}. Palate: {structure_str}."
+    return f"Aromas: {aromas_str}. Palate: {structure_str}."
 
 
 # ---------------------------------------------------------------------------

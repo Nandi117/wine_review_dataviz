@@ -21,8 +21,9 @@ import {
   Eye,
   Play,
   Pause,
+  Sparkles,
 } from 'lucide-react';
-import type { WineDataset, FilterState } from '../../types/wine';
+import type { WineDataset, FilterState, LayoutMode } from '../../types/wine';
 import { SOMMELIER_PALETTE } from '../canvas/InstancedWines';
 import { FilterSliders } from './FilterSliders';
 import { RegionSelector } from './RegionSelector';
@@ -35,6 +36,8 @@ export interface ControlHUDProps {
   onResetFilters: () => void;
   colorMode: 'cluster' | 'score' | 'price';
   onColorModeChange: (mode: 'cluster' | 'score' | 'price') => void;
+  layoutMode?: LayoutMode;
+  onLayoutModeChange?: (mode: LayoutMode) => void;
   autoRotate?: boolean;
   onToggleAutoRotate?: (enabled: boolean) => void;
   matchingCount?: number;
@@ -51,6 +54,8 @@ export const ControlHUD: React.FC<ControlHUDProps> = ({
   onResetFilters,
   colorMode,
   onColorModeChange,
+  layoutMode = 'bunch',
+  onLayoutModeChange,
   autoRotate = false,
   onToggleAutoRotate,
   matchingCount,
@@ -273,8 +278,52 @@ export const ControlHUD: React.FC<ControlHUDProps> = ({
               )}
             </div>
 
+            {/* 3D Spatial Topology Layout Mode Switcher */}
+            {onLayoutModeChange && (
+              <div className="space-y-1">
+                <div className="flex items-center justify-between text-[10px] uppercase tracking-wider text-[#a69aa8]">
+                  <span>Spatial Topology</span>
+                  <span className="text-[#e5c158] font-mono text-[9px]">
+                    {layoutMode === 'bunch' ? 'Conical Cluster' : 'Manifold Galaxy'}
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 gap-1 rounded-lg bg-[#140c1b] p-1 border border-white/5 text-[11px]">
+                  <button
+                    type="button"
+                    onClick={() => onLayoutModeChange('bunch')}
+                    className={cn(
+                      'flex items-center justify-center gap-1.5 rounded-md py-1.5 text-center font-medium transition',
+                      layoutMode === 'bunch'
+                        ? 'bg-[#e5c158] text-[#120b18] font-semibold shadow-sm'
+                        : 'text-[#c0b4c8] hover:text-white hover:bg-white/5'
+                    )}
+                  >
+                    <span>🍇</span>
+                    <span>Grape Bunch</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onLayoutModeChange('galaxy')}
+                    className={cn(
+                      'flex items-center justify-center gap-1.5 rounded-md py-1.5 text-center font-medium transition',
+                      layoutMode === 'galaxy'
+                        ? 'bg-gradient-to-r from-purple-500 to-indigo-500 text-white font-semibold shadow-sm'
+                        : 'text-[#c0b4c8] hover:text-white hover:bg-white/5'
+                    )}
+                  >
+                    <Sparkles className="h-3 w-3 text-purple-300" />
+                    <span>Flavor Galaxy</span>
+                  </button>
+                </div>
+              </div>
+            )}
+
             {/* Color Mode Segmented Control */}
-            <div className="grid grid-cols-3 gap-1 rounded-lg bg-[#140c1b] p-1 border border-white/5 text-[11px]">
+            <div className="space-y-1 pt-1">
+              <div className="text-[10px] uppercase tracking-wider text-[#a69aa8]">
+                Color Spectrum
+              </div>
+              <div className="grid grid-cols-3 gap-1 rounded-lg bg-[#140c1b] p-1 border border-white/5 text-[11px]">
               {(['cluster', 'score', 'price'] as const).map((mode) => (
                 <button
                   key={mode}
@@ -290,6 +339,7 @@ export const ControlHUD: React.FC<ControlHUDProps> = ({
                   {mode}
                 </button>
               ))}
+              </div>
             </div>
 
           </div>

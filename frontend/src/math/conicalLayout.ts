@@ -333,3 +333,70 @@ export function isInstanceVisible(
 
   return true;
 }
+
+/**
+ * Computes flat Float32Array of cluster center coordinates for the Global 3D Topological "Flavor Galaxy" manifold.
+ * Arranges macro sensory families across a dynamic galactic disc with gentle undulating vertical relief.
+ *
+ * @param clusterCount Total number of macro clusters k
+ * @returns Float32Array of length 3 * k
+ */
+export function computeGalaxyCentersFlat(clusterCount: number): Float32Array {
+  const flat = new Float32Array(clusterCount * 3);
+  for (let c = 0; c < clusterCount; c++) {
+    const t = clusterCount > 1 ? c / (clusterCount - 1) : 0;
+    const r = 35.0 + 55.0 * Math.sqrt(t);
+    const theta = c * ((2.4 * Math.PI) / clusterCount) + 0.35;
+    const y = 18.0 * Math.sin(2.0 * theta) * (1.0 - t * 0.5);
+    const x = r * Math.cos(theta);
+    const z = r * Math.sin(theta);
+
+    const c3 = c * 3;
+    flat[c3 + 0] = x;
+    flat[c3 + 1] = y;
+    flat[c3 + 2] = z;
+  }
+  return flat;
+}
+
+/**
+ * Computes 3D world positions for all N wine records in the Global 3D Topological "Flavor Galaxy" layout:
+ *   G_i = C_galaxy(i) + 32.0 * U_i
+ *
+ * @param localPositions Float32Array of normalized UMAP coordinates within unit sphere (length 3 * N)
+ * @param clusterIds Uint16Array of cluster assignments for each wine (length N)
+ * @param galaxyCentersFlat Flat Float32Array of galaxy centers (length 3 * k)
+ * @param dispersionRadius Scale multiplier for intra-cluster dispersion (default: 32.0)
+ * @returns Flat Float32Array of galaxy world coordinates (length 3 * N)
+ */
+export function computeGalaxyPositions(
+  localPositions: Float32Array,
+  clusterIds: Uint16Array,
+  galaxyCentersFlat?: Float32Array,
+  dispersionRadius: number = 32.0
+): Float32Array {
+  const n = clusterIds.length;
+  const worldPositions = new Float32Array(n * 3);
+
+  let maxCluster = 0;
+  for (let i = 0; i < n; i++) {
+    if (clusterIds[i] > maxCluster) maxCluster = clusterIds[i];
+  }
+  const clusterCount = Math.max(10, maxCluster + 1);
+  const centers = galaxyCentersFlat || computeGalaxyCentersFlat(clusterCount);
+
+  for (let i = 0; i < n; i++) {
+    const clusterId = clusterIds[i];
+    const cOffset = clusterId * 3;
+    const cx = centers[cOffset + 0];
+    const cy = centers[cOffset + 1];
+    const cz = centers[cOffset + 2];
+
+    const i3 = i * 3;
+    worldPositions[i3 + 0] = cx + dispersionRadius * localPositions[i3 + 0];
+    worldPositions[i3 + 1] = cy + dispersionRadius * localPositions[i3 + 1];
+    worldPositions[i3 + 2] = cz + dispersionRadius * localPositions[i3 + 2];
+  }
+
+  return worldPositions;
+}

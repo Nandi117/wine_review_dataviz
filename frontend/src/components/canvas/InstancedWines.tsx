@@ -13,15 +13,16 @@
 
 import React, { useMemo, useRef, useEffect, useCallback } from 'react';
 import * as THREE from 'three';
-import type { ThreeEvent } from '@react-three/fiber';
+import { useFrame, type ThreeEvent } from '@react-three/fiber';
 import {
   computeClusterCentersFlat,
   computeWorldPositions,
+  computeGalaxyPositions,
   computeInstanceMatrices,
   isInstanceVisible,
 } from '../../math/conicalLayout';
 import type { InstanceFilterCriteria } from '../../math/conicalLayout';
-import type { RegionMeta } from '../../types/wine';
+import type { RegionMeta, LayoutMode } from '../../types/wine';
 import {
   buildClusterSpatialIndex,
   attachTwoPhaseRaycaster,
@@ -72,6 +73,8 @@ export interface InstancedWinesProps {
   readonly neighborIndices?: readonly number[] | null;
   /** Coloring scheme mode. Default: 'cluster' */
   readonly colorMode?: 'cluster' | 'score' | 'price';
+  /** 3D Spatial layout mode: 'bunch' (conical) or 'galaxy' (topological manifold). Default: 'bunch' */
+  readonly layoutMode?: LayoutMode;
   /** Geometry subdivision detail: 0 (20 faces, ~2.6M tris) or 1 (80 faces, ~10.4M tris). Default: 0 */
   readonly detail?: 0 | 1;
   /** Base sphere radius in 3D world units. Default: 0.35 */
@@ -141,6 +144,7 @@ export const InstancedWines: React.FC<InstancedWinesProps> = ({
   hoveredIndex = null,
   neighborIndices = null,
   colorMode = 'cluster',
+  layoutMode = 'bunch',
   detail = 0,
   nodeRadius = 0.35,
   isOrbitingRef,
@@ -190,7 +194,7 @@ export const InstancedWines: React.FC<InstancedWinesProps> = ({
     return { countryToId: cToId, regionCountryMap: rCountryMap };
   }, [regionsMeta]);
 
-  // 1. Compute cluster centers and world positions via Generalized Fibonacci Conical Spiral
+  // 1a. Compute conical world positions via Generalized Fibonacci Conical Spiral
   const { worldPositions, instanceMatrices } = useMemo(() => {
     const centersFlat = computeClusterCentersFlat(clusterCount);
     const worldPos = computeWorldPositions(
@@ -202,12 +206,17 @@ export const InstancedWines: React.FC<InstancedWinesProps> = ({
     return { worldPositions: worldPos, instanceMatrices: matrices };
   }, [dataset.positions, clusterIds, clusterCount]);
 
-  // Share world positions with parent (e.g. for Bezier splines or camera framing)
+  // 1b. Compute continuous Global 3D Topological "Flavor Galaxy" positions
+  const galaxyPositions = useMemo(() => {
+    return computeGalaxyPositions(dataset.positions, clusterIds);
+  }, [dataset.positions, clusterIds]);
+
+  // Share active world positions with parent (for Bezier splines or camera framing)
   useEffect(() => {
     if (onWorldPositionsReady) {
-      onWorldPositionsReady(worldPositions);
+      onWorldPositionsReady(layoutMode === 'galaxy' ? galaxyPositions : worldPositions);
     }
-  }, [worldPositions, onWorldPositionsReady]);
+  }, [layoutMode, worldPositions, galaxyPositions, onWorldPositionsReady]);
 
   // 2. Precompute color array based on selected colorMode
   const instanceColors = useMemo(() => {
@@ -271,6 +280,7 @@ export const InstancedWines: React.FC<InstancedWinesProps> = ({
     uBaseScale: { value: 1.0 },
     uHoveredIndex: { value: -1.0 },
     uNeighborIndices: { value: [-1.0, -1.0, -1.0, -1.0, -1.0] },
+    uMorphProgress: { value: layoutMode === 'galaxy' ? 1.0 : 0.0 },
   });
 
   // 5. Build geometry with custom instanced buffer attributes
@@ -284,12 +294,13 @@ export const InstancedWines: React.FC<InstancedWinesProps> = ({
     geom.setAttribute('aCountry', new THREE.InstancedBufferAttribute(countryFloats, 1));
     geom.setAttribute('aRegion', new THREE.InstancedBufferAttribute(regionFloats, 1));
     geom.setAttribute('aInstanceId', new THREE.InstancedBufferAttribute(idFloats, 1));
+    geom.setAttribute('aGalaxyPosition', new THREE.InstancedBufferAttribute(galaxyPositions, 3));
 
-    // Bounding sphere encompassing the entire conical grape bunch (radius 160 centered at origin)
-    geom.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0, 0), 160.0);
+    // Bounding sphere encompassing the entire space (radius 180 centered at origin)
+    geom.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0, 0), 180.0);
 
     return geom;
-  }, [nodeRadius, detail, dataset.scores, dataset.prices, clusterFloats, countryFloats, regionFloats, idFloats]);
+  }, [nodeRadius, detail, dataset.scores, dataset.prices, clusterFloats, countryFloats, regionFloats, idFloats, galaxyPositions]);
 
   // 6. Custom PBR Material with onBeforeCompile shader hook
   const material = useMemo(() => {
@@ -311,6 +322,7 @@ export const InstancedWines: React.FC<InstancedWinesProps> = ({
       shader.uniforms.uBaseScale = uniformsRef.current.uBaseScale;
       shader.uniforms.uHoveredIndex = uniformsRef.current.uHoveredIndex;
       shader.uniforms.uNeighborIndices = uniformsRef.current.uNeighborIndices;
+      shader.uniforms.uMorphProgress = uniformsRef.current.uMorphProgress;
 
       // Inject custom attributes and uniforms into vertex shader header
       shader.vertexShader = `
@@ -320,6 +332,7 @@ export const InstancedWines: React.FC<InstancedWinesProps> = ({
         attribute float aCountry;
         attribute float aRegion;
         attribute float aInstanceId;
+        attribute vec3 aGalaxyPosition;
 
         uniform vec2 uScoreRange;
         uniform vec2 uPriceRange;
@@ -330,6 +343,7 @@ export const InstancedWines: React.FC<InstancedWinesProps> = ({
         uniform float uBaseScale;
         uniform float uHoveredIndex;
         uniform float uNeighborIndices[5];
+        uniform float uMorphProgress;
 
         varying float vScore;
         varying float vIsHovered;
@@ -375,6 +389,27 @@ export const InstancedWines: React.FC<InstancedWinesProps> = ({
         }
 
         transformed *= scaleFactor;
+        `
+      );
+
+      // Inject smooth 3D spatial layout morphing (Grape Bunch <-> Flavor Galaxy)
+      shader.vertexShader = shader.vertexShader.replace(
+        '#include <project_vertex>',
+        `
+        vec4 mvPosition = vec4( transformed, 1.0 );
+
+        #ifdef USE_INSTANCING
+          vec3 conicalPos = instanceMatrix[3].xyz;
+          float morphT = smoothstep(0.0, 1.0, uMorphProgress);
+          vec3 morphedPos = mix(conicalPos, aGalaxyPosition, morphT);
+
+          mat4 mMatrix = instanceMatrix;
+          mMatrix[3].xyz = morphedPos;
+          mvPosition = mMatrix * mvPosition;
+        #endif
+
+        mvPosition = modelViewMatrix * mvPosition;
+        gl_Position = projectionMatrix * mvPosition;
         `
       );
 
@@ -464,6 +499,18 @@ export const InstancedWines: React.FC<InstancedWinesProps> = ({
     }
   }, [filterState, countryToId, hoveredIndex, neighborIndices]);
 
+  // 7b. Smooth GPU shader morphing between Conical Grape Bunch and Flavor Galaxy
+  useFrame((_, delta) => {
+    const target = layoutMode === 'galaxy' ? 1.0 : 0.0;
+    const current = uniformsRef.current.uMorphProgress.value;
+    if (Math.abs(current - target) > 0.0005) {
+      const next = THREE.MathUtils.damp(current, target, 3.8, delta);
+      uniformsRef.current.uMorphProgress.value = next;
+    } else if (current !== target) {
+      uniformsRef.current.uMorphProgress.value = target;
+    }
+  });
+
   // 8. Attach instance matrices and colors to the mesh on mount
   useEffect(() => {
     if (!meshRef.current) return;
@@ -481,9 +528,15 @@ export const InstancedWines: React.FC<InstancedWinesProps> = ({
 
   // 8b. Build two-phase BVH spatial acceleration index for sub-millisecond hover raycasting (<0.05ms)
   const spatialIndex = useMemo(() => {
-    if (!worldPositions || worldPositions.length === 0) return null;
-    return buildClusterSpatialIndex(worldPositions, clusterIds, clusterCount, 25.0);
-  }, [worldPositions, clusterIds, clusterCount]);
+    const activePositions = layoutMode === 'galaxy' ? galaxyPositions : worldPositions;
+    if (!activePositions || activePositions.length === 0) return null;
+    return buildClusterSpatialIndex(
+      activePositions,
+      clusterIds,
+      clusterCount,
+      layoutMode === 'galaxy' ? 36.0 : 25.0
+    );
+  }, [layoutMode, galaxyPositions, worldPositions, clusterIds, clusterCount]);
 
   // Attach accelerated two-phase raycaster to InstancedMesh instance
   useEffect(() => {

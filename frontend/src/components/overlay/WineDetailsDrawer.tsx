@@ -24,6 +24,7 @@ import {
   TrendingDown,
   TrendingUp,
   ChevronLeft,
+  Activity,
 } from 'lucide-react';
 import type { WineDetail, ClusterMeta, RegionMeta } from '../../types/wine';
 import { SOMMELIER_PALETTE } from '../canvas/InstancedWines';
@@ -225,6 +226,61 @@ export const WineDetailsDrawer: React.FC<WineDetailsDrawerProps> = ({
             <blockquote className="rounded-xl border border-white/5 bg-[#140c1a] p-3.5 text-xs leading-relaxed italic text-[#d6cbdb] shadow-inner">
               "{wine.description}"
             </blockquote>
+          </div>
+        )}
+
+        {/* Sommelier Palate Structure Profile */}
+        {(wine.palate || wine.structure) && (
+          <div className="space-y-1.5">
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-[#e5c158] flex items-center gap-1.5">
+              <Activity className="h-3.5 w-3.5" />
+              Sommelier Palate Structure
+            </h3>
+            <div className="grid grid-cols-2 gap-2 text-xs">
+              <div className="rounded-xl border border-white/5 bg-[#160f1d] px-3 py-2 flex items-center justify-between">
+                <span className="text-[#a69aa8] text-[11px]">Acidity</span>
+                <span className={cn(
+                  "font-medium capitalize",
+                  (wine.palate?.acidity || wine.structure?.acidity) === 'high' ? "text-emerald-400" :
+                  (wine.palate?.acidity || wine.structure?.acidity) === 'medium' ? "text-amber-300" :
+                  (wine.palate?.acidity || wine.structure?.acidity) === 'low' ? "text-rose-400" : "text-[#7e6e85]"
+                )}>
+                  {(wine.palate?.acidity || wine.structure?.acidity || 'not_mentioned').replace('_', ' ')}
+                </span>
+              </div>
+              <div className="rounded-xl border border-white/5 bg-[#160f1d] px-3 py-2 flex items-center justify-between">
+                <span className="text-[#a69aa8] text-[11px]">Tannins</span>
+                <span className={cn(
+                  "font-medium capitalize",
+                  (wine.palate?.tannins || wine.structure?.tannins) === 'high' ? "text-purple-400" :
+                  (wine.palate?.tannins || wine.structure?.tannins) === 'medium' ? "text-amber-300" :
+                  (wine.palate?.tannins || wine.structure?.tannins) === 'low' ? "text-blue-300" : "text-[#7e6e85]"
+                )}>
+                  {(wine.palate?.tannins || wine.structure?.tannins || 'not_mentioned').replace('_', ' ')}
+                </span>
+              </div>
+              <div className="rounded-xl border border-white/5 bg-[#160f1d] px-3 py-2 flex items-center justify-between">
+                <span className="text-[#a69aa8] text-[11px]">Body</span>
+                <span className={cn(
+                  "font-medium capitalize",
+                  (wine.palate?.body || wine.structure?.body) === 'full' ? "text-rose-400" :
+                  (wine.palate?.body || wine.structure?.body) === 'medium' ? "text-amber-300" :
+                  (wine.palate?.body || wine.structure?.body) === 'light' ? "text-sky-300" : "text-[#7e6e85]"
+                )}>
+                  {(wine.palate?.body || wine.structure?.body || 'not_mentioned').replace('_', ' ')}
+                </span>
+              </div>
+              <div className="rounded-xl border border-white/5 bg-[#160f1d] px-3 py-2 flex items-center justify-between">
+                <span className="text-[#a69aa8] text-[11px]">Oak</span>
+                <span className={cn(
+                  "font-medium capitalize",
+                  (wine.palate?.oak || wine.structure?.oak) === 'present' ? "text-[#d4af37]" :
+                  (wine.palate?.oak || wine.structure?.oak) === 'absent' ? "text-slate-400" : "text-[#7e6e85]"
+                )}>
+                  {(wine.palate?.oak || wine.structure?.oak || 'not_mentioned').replace('_', ' ')}
+                </span>
+              </div>
+            </div>
           </div>
         )}
 

@@ -5,7 +5,7 @@ import { ControlHUD } from './components/overlay/ControlHUD';
 import { WineDetailsDrawer } from './components/overlay/WineDetailsDrawer';
 import { ClusterDetailsDrawer } from './components/overlay/ClusterDetailsDrawer';
 import { WineHoverTooltip } from './components/overlay/WineHoverTooltip';
-import { DEFAULT_FILTER_STATE, type FilterState, type WineDetail } from './types/wine';
+import { DEFAULT_FILTER_STATE, type FilterState, type WineDetail, type LayoutMode } from './types/wine';
 import { isInstanceVisible } from './math/conicalLayout';
 import { Wine, Sparkles, AlertCircle, RefreshCw } from 'lucide-react';
 
@@ -17,6 +17,7 @@ export const App: React.FC = () => {
 
   // 3D Visualization toggle states
   const [colorMode, setColorMode] = useState<'cluster' | 'score' | 'price'>('cluster');
+  const [layoutMode, setLayoutMode] = useState<LayoutMode>('bunch');
   const [autoRotate, setAutoRotate] = useState(true);
 
   // Selection and hover states
@@ -309,6 +310,7 @@ export const App: React.FC = () => {
         enableSpheres={true}
         enableSplines={true}
         autoRotate={autoRotate}
+        layoutMode={layoutMode}
       />
 
       {/* Floating Glassmorphic Sommelier Control HUD (Feature 17) */}
@@ -320,6 +322,8 @@ export const App: React.FC = () => {
         onResetFilters={handleResetFilters}
         colorMode={colorMode}
         onColorModeChange={setColorMode}
+        layoutMode={layoutMode}
+        onLayoutModeChange={setLayoutMode}
         autoRotate={autoRotate}
         onToggleAutoRotate={setAutoRotate}
         matchingCount={matchingCount}

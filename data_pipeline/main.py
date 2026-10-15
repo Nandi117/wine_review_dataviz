@@ -134,6 +134,7 @@ def run_pipeline(
         profiles = batch_distill_reviews(
             texts=raw_reviews,
             cache=cache,
+            engine=distill_engine,
             model=ollama_model,
             endpoint=ollama_endpoint,
             concurrency=distill_workers,
@@ -336,6 +337,7 @@ def run_pipeline(
                     "body": p.get("body", "not_mentioned"),
                     "oak": p.get("oak", "not_mentioned"),
                 }
+                wine_entry["palate"] = wine_entry["structure"]
             else:
                 wine_entry["structure"] = {
                     "acidity": "not_mentioned",
@@ -343,6 +345,7 @@ def run_pipeline(
                     "body": "not_mentioned",
                     "oak": "not_mentioned",
                 }
+                wine_entry["palate"] = wine_entry["structure"]
 
     output_meta.parent.mkdir(parents=True, exist_ok=True)
     meta_bytes = export_companion_metadata_json(
@@ -433,21 +436,21 @@ def parse_args(args: Optional[List[str]] = None) -> argparse.Namespace:
     parser.add_argument(
         "--distill-engine",
         type=str,
-        choices=["ollama"],
-        default="ollama",
-        help="LLM distillation execution engine.",
+        choices=["ollama", "vllm"],
+        default="vllm",
+        help="LLM distillation execution engine ('vllm' or 'ollama').",
     )
     parser.add_argument(
         "--ollama-model",
         type=str,
-        default="llama3:8b",
-        help="Local Ollama model identifier.",
+        default="Qwen/Qwen2.5-3B-Instruct",
+        help="Local LLM model identifier.",
     )
     parser.add_argument(
         "--ollama-endpoint",
         type=str,
-        default="http://127.0.0.1:11434",
-        help="Ollama HTTP API base endpoint URL.",
+        default="http://127.0.0.1:8000",
+        help="LLM HTTP API base endpoint URL.",
     )
     parser.add_argument(
         "--distill-cache",
@@ -458,8 +461,8 @@ def parse_args(args: Optional[List[str]] = None) -> argparse.Namespace:
     parser.add_argument(
         "--distill-workers",
         type=int,
-        default=4,
-        help="Number of parallel worker threads for Ollama API inference.",
+        default=32,
+        help="Number of parallel worker threads for LLM API inference.",
     )
     parser.add_argument(
         "--k-clusters",

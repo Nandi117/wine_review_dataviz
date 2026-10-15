@@ -172,6 +172,86 @@ class DistillationCache:
 
 
 # ---------------------------------------------------------------------------
+def normalize_parsed_sensory_json(parsed_json: Dict[str, Any]) -> Dict[str, Any]:
+    """Defensive normalization of LLM response fields to avoid discarding reviews."""
+    from data_pipeline.schemas import ACIDITY_SYNONYMS, TANNIN_SYNONYMS, BODY_SYNONYMS, OAK_SYNONYMS
+    field_configs = [
+        ("acidity", {"low", "medium", "high", "not_mentioned"}, ACIDITY_SYNONYMS),
+        ("tannins", {"low", "medium", "high", "not_mentioned"}, TANNIN_SYNONYMS),
+        ("body", {"light", "medium", "full", "not_mentioned"}, BODY_SYNONYMS),
+        ("oak", {"present", "absent", "not_mentioned"}, OAK_SYNONYMS),
+    ]
+    for field, allowed, synonyms in field_configs:
+        val = str(parsed_json.get(field, "not_mentioned")).lower().strip()
+        if val in allowed:
+            parsed_json[field] = val
+        elif val in synonyms:
+            parsed_json[field] = synonyms[val]
+        else:
+            parsed_json[field] = "not_mentioned"
+    return parsed_json
+
+
+# ---------------------------------------------------------------------------
+# Single Extraction via vLLM (OpenAI-Compatible High-Throughput Engine)
+# ---------------------------------------------------------------------------
+def extract_sensory_profile_vllm(
+    text: str,
+    model: str = "Qwen/Qwen2.5-3B-Instruct",
+    endpoint: str = "http://127.0.0.1:8000",
+    timeout: float = 60.0,
+) -> WineSensoryExtraction:
+    """
+    Extracts structured sensory profile from wine review text using local vLLM instance.
+    Uses continuous batching and PagedAttention for maximum throughput.
+    """
+    clean_text = text.strip() if text else ""
+    if not clean_text:
+        return WineSensoryExtraction()
+
+    payload = {
+        "model": model,
+        "messages": [
+            {"role": "system", "content": MASTER_SOMMELIER_SYSTEM_PROMPT},
+            {"role": "user", "content": f"Review: {clean_text}"}
+        ],
+        "temperature": 0.0,
+        "max_tokens": 256,
+        "response_format": {"type": "json_object"}
+    }
+
+    url = f"{endpoint.rstrip('/')}/v1/chat/completions"
+    try:
+        response = requests.post(url, json=payload, timeout=timeout)
+        response.raise_for_status()
+        resp_data = response.json()
+        raw_response_text = resp_data["choices"][0]["message"]["content"]
+
+        if isinstance(raw_response_text, str):
+            trimmed = raw_response_text.strip()
+            if trimmed.startswith("```"):
+                lines = trimmed.splitlines()
+                if lines and lines[0].startswith("```"):
+                    lines = lines[1:]
+                if lines and lines[-1].strip().startswith("```"):
+                    lines = lines[:-1]
+                trimmed = "\n".join(lines).strip()
+            parsed_json = json.loads(trimmed)
+        elif isinstance(raw_response_text, dict):
+            parsed_json = raw_response_text
+        else:
+            parsed_json = {}
+
+        if isinstance(parsed_json, dict):
+            parsed_json = normalize_parsed_sensory_json(parsed_json)
+
+        return WineSensoryExtraction.model_validate(parsed_json)
+    except Exception as e:
+        logger.warning("vLLM extraction failed for review (Error: %s). Falling back to empty extraction.", e)
+        return WineSensoryExtraction()
+
+
+# ---------------------------------------------------------------------------
 # Single Extraction via Ollama
 # ---------------------------------------------------------------------------
 def extract_sensory_profile_ollama(
@@ -183,15 +263,6 @@ def extract_sensory_profile_ollama(
     """
     Extracts structured sensory profile from wine review text using local Ollama instance.
     Configured with greedy decoding (temperature=0.0) and JSON format.
-
-    Args:
-        text: Raw tasting review text.
-        model: Installed Ollama model tag (default: 'llama3:8b').
-        endpoint: HTTP base URL of Ollama daemon.
-        timeout: Request timeout in seconds.
-
-    Returns:
-        Validated WineSensoryExtraction Pydantic instance.
     """
     clean_text = text.strip() if text else ""
     if not clean_text:
@@ -233,23 +304,8 @@ def extract_sensory_profile_ollama(
         else:
             parsed_json = {}
 
-        # Defensive normalization of LLM response fields to avoid discarding reviews
         if isinstance(parsed_json, dict):
-            from data_pipeline.schemas import ACIDITY_SYNONYMS, TANNIN_SYNONYMS, BODY_SYNONYMS, OAK_SYNONYMS
-            field_configs = [
-                ("acidity", {"low", "medium", "high", "not_mentioned"}, ACIDITY_SYNONYMS),
-                ("tannins", {"low", "medium", "high", "not_mentioned"}, TANNIN_SYNONYMS),
-                ("body", {"light", "medium", "full", "not_mentioned"}, BODY_SYNONYMS),
-                ("oak", {"present", "absent", "not_mentioned"}, OAK_SYNONYMS),
-            ]
-            for field, allowed, synonyms in field_configs:
-                val = str(parsed_json.get(field, "not_mentioned")).lower().strip()
-                if val in allowed:
-                    parsed_json[field] = val
-                elif val in synonyms:
-                    parsed_json[field] = synonyms[val]
-                else:
-                    parsed_json[field] = "not_mentioned"
+            parsed_json = normalize_parsed_sensory_json(parsed_json)
 
         return WineSensoryExtraction.model_validate(parsed_json)
     except Exception as e:
@@ -353,16 +409,18 @@ def batch_distill_reviews(
     reviews: Optional[Sequence[str]] = None,
     texts: Optional[Sequence[str]] = None,
     cache: Optional[DistillationCache] = None,
-    model: str = "llama3:8b",
-    endpoint: str = "http://127.0.0.1:11434",
-    concurrency: int = 4,
+    engine: str = "vllm",
+    model: str = "Qwen/Qwen2.5-3B-Instruct",
+    endpoint: str = "http://127.0.0.1:8000",
+    concurrency: int = 32,
     max_workers: Optional[int] = None,
-    timeout: float = 45.0,
+    timeout: float = 60.0,
     show_progress: bool = True,
 ) -> List[Dict[str, Any]]:
     """
     Distills structured sensory profiles for a sequence of reviews in parallel.
-    Uses ThreadPoolExecutor for concurrent Ollama HTTP requests and checks
+    Supports either 'vllm' (default, OpenAI-compatible) or 'ollama' backends.
+    Uses ThreadPoolExecutor for concurrent HTTP requests and checks
     DistillationCache to skip duplicate inferences.
 
     Guarantees:
@@ -374,9 +432,10 @@ def batch_distill_reviews(
         reviews: Ordered sequence of review texts (or texts kwarg).
         texts: Alternative keyword for reviews sequence.
         cache: DistillationCache instance (created if None).
-        model: Installed Ollama model tag.
-        endpoint: HTTP base URL of Ollama daemon.
-        concurrency: Number of concurrent worker threads (default: 4).
+        engine: 'vllm' or 'ollama'.
+        model: Model tag / repo ID.
+        endpoint: HTTP base URL of engine.
+        concurrency: Number of concurrent worker threads (default: 32 for vllm).
         max_workers: Alternative keyword for concurrency.
         timeout: Per-request timeout in seconds.
         show_progress: Whether to log periodic batch progress.
@@ -409,8 +468,8 @@ def batch_distill_reviews(
             uncached_indices.append(idx)
 
     logger.info(
-        "Batch distillation: %d total reviews | %d cache hits | %d to distill (concurrency=%d)",
-        n, cache_hits, len(uncached_indices), num_workers
+        "Batch distillation: %d total reviews | %d cache hits | %d to distill (engine=%s, concurrency=%d)",
+        n, cache_hits, len(uncached_indices), engine, num_workers
     )
 
     if not uncached_indices:
@@ -419,12 +478,20 @@ def batch_distill_reviews(
     # Worker for processing a single uncached review
     def _worker(idx: int) -> Tuple[int, Dict[str, Any]]:
         review_text = input_reviews[idx]
-        extraction = extract_sensory_profile_ollama(
-            text=review_text,
-            model=model,
-            endpoint=endpoint,
-            timeout=timeout,
-        )
+        if engine == "vllm":
+            extraction = extract_sensory_profile_vllm(
+                text=review_text,
+                model=model,
+                endpoint=endpoint,
+                timeout=timeout,
+            )
+        else:
+            extraction = extract_sensory_profile_ollama(
+                text=review_text,
+                model=model,
+                endpoint=endpoint,
+                timeout=timeout,
+            )
         verified = verify_extraction(review_text, extraction)
         cache.put(review_text, extraction, verified, wine_id=idx)
         return idx, {**verified, "cache_hit": False}

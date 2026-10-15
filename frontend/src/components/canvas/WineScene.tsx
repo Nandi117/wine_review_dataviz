@@ -5,7 +5,7 @@ import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
 import * as THREE from 'three';
 import { EffectComposer, Bloom } from '@react-three/postprocessing';
 
-import type { WineDataset, FilterState } from '../../types/wine';
+import type { WineDataset, FilterState, LayoutMode } from '../../types/wine';
 import { DEFAULT_FILTER_STATE } from '../../types/wine';
 import { computeClusterCenters, isInstanceVisible } from '../../math/conicalLayout';
 import { ClusterSpheres } from './ClusterSpheres';
@@ -18,6 +18,8 @@ export interface WineSceneProps {
   dataset: WineDataset | null;
   /** Active filter state from UI sliders and dropdowns */
   filterState?: FilterState;
+  /** 3D Spatial layout mode: 'bunch' (conical) or 'galaxy' (topological manifold) */
+  layoutMode?: LayoutMode;
   /** Currently hovered wine index (0 to 129,970) */
   hoveredWineId?: number | null;
   /** Currently selected wine index for deep inspection */
@@ -250,6 +252,7 @@ const SceneLoadingIndicator: React.FC = () => {
 export const WineScene: React.FC<WineSceneProps> = ({
   dataset,
   filterState = DEFAULT_FILTER_STATE,
+  layoutMode = 'bunch',
   hoveredWineId = null,
   selectedWineId = null,
   onHoverWine,
@@ -423,7 +426,9 @@ export const WineScene: React.FC<WineSceneProps> = ({
         />
 
         <Suspense fallback={<SceneLoadingIndicator />}>
-          <GrapeStem clusterCount={clusterCount} color={stemColor} />
+          {layoutMode === 'bunch' && (
+            <GrapeStem clusterCount={clusterCount} color={stemColor} />
+          )}
 
           {/* Feature 10 & 18: 130k Instanced Mesh with GPU Uniform Filtering */}
           {dataset && (
@@ -449,6 +454,7 @@ export const WineScene: React.FC<WineSceneProps> = ({
               hoveredIndex={activeWineId}
               neighborIndices={activeNeighborIndices}
               colorMode={colorMode}
+              layoutMode={layoutMode}
               isOrbitingRef={isOrbitingRef}
               onHover={onHoverWine}
               onClick={onSelectWine}
@@ -476,9 +482,9 @@ export const WineScene: React.FC<WineSceneProps> = ({
               selectedCluster={selectedClusterId ?? filterState.selectedClusterId}
               onSelectCluster={onSelectCluster}
               onCtrlClickCluster={onCtrlClickCluster}
-              visible={enableSpheres}
+              visible={enableSpheres && layoutMode === 'bunch'}
               radius={24.0}
-              showLabels={true}
+              showLabels={layoutMode === 'bunch'}
             />
           )}
 
