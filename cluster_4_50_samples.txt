@@ -1,0 +1,253 @@
+Total wines in Cluster 4: 9206
+Found 50 matches in distill_cache.jsonl
+
+--- Sample 1 [ID: 521] | Grenache | Points: 91 | Price: $35.0 ---
+RAW TEXT: This is a delicate yet flavorful take on this grape, from a biodynamic, cool-climate vineyard. Light red plum and hibiscus aromas meet with sweet herbs and cinnamon spice on the nose. The lithe palate offers candied strawberry with thyme, anise and touches of garden herbs, with that red fruit flavor carrying deep into the finish. Would pair great with spicy food.
+LLM EXTRACTION: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'not_mentioned'}
+VERIFIED RESULT: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'not_mentioned'}
+
+--- Sample 2 [ID: 525] | Chardonnay | Points: 91 | Price: $49.0 ---
+RAW TEXT: There's an expert balance between lightly melted butter, pithy Meyer lemon and toasted marcona almond on the nose of this bottling from the region's iconic vineyard. The palate is wound up tightly, offering good grip and lots of textural length while showing flavors of chamomile, saffron, sea salt and more Meyer lemon rinds.
+LLM EXTRACTION: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'not_mentioned'}
+VERIFIED RESULT: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'not_mentioned'}
+
+--- Sample 3 [ID: 530] | Syrah | Points: 91 | Price: $24.0 ---
+RAW TEXT: Jammy berry aromas seem reduced at first, with notes of iodine and rubber. But with airing this packed Syrah comes around. A flush saturated tannic palate is home to toasty blackened berry, coffee and spice flavors. On the finish, burnt toast and espresso flavors don't slip. Drink through 2022.
+LLM EXTRACTION: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'not_mentioned'}
+VERIFIED RESULT: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'not_mentioned'}
+
+--- Sample 4 [ID: 531] | Sparkling Blend | Points: 91 | Price: $50.0 ---
+RAW TEXT: One of a crop of new Oregon sparklers, this was barrel fermented with native yeast and aged for 56 months prior to disgorging. Fine tiny bubbles and a fresh, yeasty aroma introduce the wine, which has excellent concentration. Green apple and green banana, a touch of cucumber and a nice toasty frame all combine gracefully. The odds are that this will continue to improve in bottle for another five years at least.
+LLM EXTRACTION: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'not_mentioned'}
+VERIFIED RESULT: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'not_mentioned'}
+
+--- Sample 5 [ID: 541] | Pinot Noir | Points: 93 | Price: $42.0 ---
+RAW TEXT: From one of the more exciting and westernmost vineyards in the region, this bottling shows earthy, gamey aromas alongside ripe red and purple fruits, pairing plum and black cherry with minty, musky herbs. The palate shows dried olive, tart orange peels, red plums, baked figs and pine needles, proving deliciously savory and intense.
+LLM EXTRACTION: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'not_mentioned'}
+VERIFIED RESULT: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'not_mentioned'}
+
+--- Sample 6 [ID: 542] | Kerner | Points: 93 | Price: $30.0 ---
+RAW TEXT: Heady scents of pressed jasmine, honey and candied orange waft out of the glass. The concentrated but elegant palate provides layers of mature apricot, lemon drop and ginger brightened by fresh acidity. It's vibrant and well balanced, with a persistent finish.
+LLM EXTRACTION: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'not_mentioned'}
+VERIFIED RESULT: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'not_mentioned'}
+
+--- Sample 7 [ID: 544] | Red Blend | Points: 93 | Price: $54.0 ---
+RAW TEXT: From Paso's blending vanguards, this mix of 62% Syrah, 19% Petite Sirah, 13% Cabernet Sauvignon and 6% Malbec offers an intriguing nose of sesame, soy, cracked pepper, fresh blackberry and raw beef. There is cedar and toasted pine on the palate as well as smoked meats, black pepper, teriyaki and an elderberry-blackberry base.
+LLM EXTRACTION: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'not_mentioned'}
+VERIFIED RESULT: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'not_mentioned'}
+
+--- Sample 8 [ID: 547] | Sangiovese | Points: 93 | Price: $150.0 ---
+RAW TEXT: Deep aromas of dried strawberries and blueberries meet with hot bricks, dried meats, purple flowers, a touch of smoke and secondary notes of truffle on the nose of this delicious smelling and tasting wine. The layers of flavor on the palate range from black cherry to milk chocolate, framed by chalky tannins.
+LLM EXTRACTION: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'not_mentioned'}
+VERIFIED RESULT: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'not_mentioned'}
+
+--- Sample 9 [ID: 559] | Syrah-Grenache | Points: 93 | Price: $48.0 ---
+RAW TEXT: This mostly Syrah blends in 6% Grenache, combining the two grapes from the property's estate into an opaque, juicy expression of black licorice, tar, cigar, grilled mushrooms atop a meaty steak and plenty of black pepper. Big and bold in every sense of the word, it retains just enough acidity to maintain an inviting nature and beguiling floral backbone.
+LLM EXTRACTION: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'not_mentioned'}
+VERIFIED RESULT: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'not_mentioned'}
+
+--- Sample 10 [ID: 560] | Syrah | Points: 93 | Price: $45.0 ---
+RAW TEXT: As the name makes clear, this wine is made from a head-pruned, older block of very unlikely Syrah at the estate property, as seductive as rare. Plum, black cherry, leather and black pepper jump from the glass, slowly and with purpose, around a core of burly tannin and intensely floral aromatics. This is a great wine.
+LLM EXTRACTION: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'not_mentioned'}
+VERIFIED RESULT: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'not_mentioned'}
+
+--- Sample 11 [ID: 563] | Pinot Noir | Points: 93 | Price: $48.0 ---
+RAW TEXT: Plump black plums and concentrated hibiscus fruit meet with cola, sarsaparilla and tart dried orange rind on the nose of this bottling. The palate is more earth-driven, with crushed rocks, pine needle and mint flavors spicing up the tart plum skins and berries. The texture is excitingly grippy.
+LLM EXTRACTION: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'not_mentioned'}
+VERIFIED RESULT: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'not_mentioned'}
+
+--- Sample 12 [ID: 564] | Syrah | Points: 93 | Price: $62.0 ---
+RAW TEXT: Spicy cracked peppercorns, light tar, fresh picked lavender and light purple fruits show on the savory nose of this bottling. More strong pepper notes show on the palate, as do tart elderberries, sesame, soy and hoisin elements, with a nice smoked meat character adding to the delicious complexity.
+LLM EXTRACTION: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'not_mentioned'}
+VERIFIED RESULT: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'not_mentioned'}
+
+--- Sample 13 [ID: 570] | Syrah | Points: 89 | Price: $50.0 ---
+RAW TEXT: Aromas of sea salt, olive brine, smoked meat, herb and earth lead to medium-bodied fruit flavors that run warm on the finish. There are plenty of good things going on but they don't seem to entirely come together.
+LLM EXTRACTION: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'not_mentioned'}
+VERIFIED RESULT: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'not_mentioned'}
+
+--- Sample 14 [ID: 592] | Malbec | Points: 89 | Price: $41.0 ---
+RAW TEXT: Purple fruit and wood spice intermingle on the aromas, along with clove, herb and baking spice, showing a touch of volatility. The fruit flavors are big and bold, bringing a sense of structure and liveliness. It's an intriguing example of the variety from an up-and-coming vineyard.
+LLM EXTRACTION: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'not_mentioned'}
+VERIFIED RESULT: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'not_mentioned'}
+
+--- Sample 15 [ID: 598] | Sangiovese | Points: 89 | Price: $36.0 ---
+RAW TEXT: Light and lively aromas of dried red berries, concentrated roses, cola and black plums show on the nose of this very accessible and pleasurable Sangiovese. The cohesive palate integrates cherry, cola and milk-chocolate flavors into an easy-drinking frame, perfect for barbecues or family-style Italian meals.
+LLM EXTRACTION: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'not_mentioned'}
+VERIFIED RESULT: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'not_mentioned'}
+
+--- Sample 16 [ID: 614] | Garganega | Points: 87 | Price: $19.0 ---
+RAW TEXT: The dynamic sisters that run this estate deliver a clean and territory-driven line of white wines. This easy Soave Classico opens with peach, pear, citrus and a touch of fragrant honeysuckle flower. It's pure and focused overall.
+LLM EXTRACTION: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'not_mentioned'}
+VERIFIED RESULT: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'not_mentioned'}
+
+--- Sample 17 [ID: 640] | Chardonnay | Points: 92 | Price: $37.0 ---
+RAW TEXT: Yields tend to be low in this dry-farmed vineyard, which especially struggles during a drought, but the quality is fantastic. Aromas of browned toast, popcorn, Meyer-lemon pith, honey pollen and a mineral herbal chamomile character show on the nose. A vibrant chalkiness reveals itself on the sip, with lemon blossom and grapefruit pith keeping the palate tight, grippy and texturally zippy.
+LLM EXTRACTION: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'not_mentioned'}
+VERIFIED RESULT: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'not_mentioned'}
+
+--- Sample 18 [ID: 644] | Cabernet Sauvignon | Points: 92 | Price: $40.0 ---
+RAW TEXT: Boosted by 5% Petit Verdot, this bottling shows lush aromas of fudge, black plum, black currant, soy and black pepper. The palate is dense and thick with more black fruit as well as caramel, purple flowers, milk chocolate and mint-chip ice cream, proving concentrated and decadent.
+LLM EXTRACTION: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'not_mentioned'}
+VERIFIED RESULT: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'not_mentioned'}
+
+--- Sample 19 [ID: 664] | Dolcetto | Points: 90 | Price: $35.0 ---
+RAW TEXT: This structured Dolcetto offers aromas of blue- and black-skinned fruit, violet, chopped herbs and kitchen spices. The vibrant palate delivers black cherry, black currant, clove, tobacco and anise while firm, refined tannins provide the framework.
+LLM EXTRACTION: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'not_mentioned'}
+VERIFIED RESULT: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'not_mentioned'}
+
+--- Sample 20 [ID: 674] | Cabernet Sauvignon | Points: 90 | Price: $38.0 ---
+RAW TEXT: From a knoll in Carneros, oft thought of as chilly for Cabernet, this wine exhibits cooler aspects of the variety, from pencil lead and cedar to dried herb. It is complemented by fruitier characteristics of cassis and plum, finishing in dusty, structured tannins. Cellar through 2017-2020.
+LLM EXTRACTION: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'not_mentioned'}
+VERIFIED RESULT: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'not_mentioned'}
+
+--- Sample 21 [ID: 677] | Syrah | Points: 90 | Price: $50.0 ---
+RAW TEXT: Full-bodied and concentrated, this opens with aromas of crushed black plum, spicy blueberry, vanilla and dried sage. The dense, warm palate delivers dried black cherry, blackberry extract, oak and black pepper alongside velvety tannins. The soft acidity shows the heat of the vintage, so enjoy soon.
+LLM EXTRACTION: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'not_mentioned'}
+VERIFIED RESULT: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'not_mentioned'}
+
+--- Sample 22 [ID: 678] | Syrah | Points: 90 | Price: $35.0 ---
+RAW TEXT: Aromas of dark-skinned fruit, cedar and allspice lead the nose on this smooth, full-bodied red. The structured palate doles out mature black currant, black cherry, peppercorn and espresso that follow through to the finish. Soft acidity and ripe, firm tannins provide the framework. Drink 2016-2022.
+LLM EXTRACTION: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'not_mentioned'}
+VERIFIED RESULT: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'not_mentioned'}
+
+--- Sample 23 [ID: 687] | Chardonnay | Points: 90 | Price: $29.0 ---
+RAW TEXT: Straw-yellow in the glass, this wine from organically grown, nearly 35-year-old vines shows iodine, citrus pith, yogurt and seared lemon peels in the restrained, minerally nose. The even-keeled, focused palate seamlessly integrates dairy elements with tangerine rinds and a mellow acidity.
+LLM EXTRACTION: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'not_mentioned'}
+VERIFIED RESULT: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'not_mentioned'}
+
+--- Sample 24 [ID: 689] | Red Blend | Points: 91 | Price: $35.0 ---
+RAW TEXT: From vineyards in the high-desert Cuyama Valley comes this blend of 40% Cabernet Sauvignon, 25% Tempranillo, 20% Grenache and 15% Petite Sirah. On the nose, it shows chopped fresh mint, rose blossoms, fennel, black cherries and teriyaki beef jerky. Black pepper and soy mark the palate, along with blackberry juice and a slate-driven minerality.
+LLM EXTRACTION: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'not_mentioned'}
+VERIFIED RESULT: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'not_mentioned'}
+
+--- Sample 25 [ID: 698] | Bordeaux-style Red Blend | Points: 91 | Price: $20.0 ---
+RAW TEXT: Aromas of dark chocolate, dried and fresh herbs, raspberries and black cherry predominate on this blend of Cabernet Sauvignon, Merlot, Cabernet Franc and Malbec. Creamy, rich and focused, it has a pleasing sense of texture and vanilla flavors that carry across the finish. It's truly a standout wine at this price.
+LLM EXTRACTION: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'not_mentioned'}
+VERIFIED RESULT: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'not_mentioned'}
+
+--- Sample 26 [ID: 700] | Bonarda | Points: 91 | Price: $30.0 ---
+RAW TEXT: Intriguing aromas of lavender, hoja santa and green tobacco blend nicely with blackberry and blueberry scents. This top-flight Bonarda feels lush and only moderately tannic. Blackberry, leather and mild briny flavors finish minty and lightly herbal. Drink now.
+LLM EXTRACTION: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'not_mentioned'}
+VERIFIED RESULT: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'not_mentioned'}
+
+--- Sample 27 [ID: 725] | Nebbiolo | Points: 85 | Price: $80.0 ---
+RAW TEXT: This has aromas that recall leafy underbrush, sawdust and menthol. The dense, oak-driven palate shows licorice, espresso, toast and a hint of bitter chocolate but the fruit has dried up. It abruptly ends on a green note of powdered sage.
+LLM EXTRACTION: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'not_mentioned'}
+VERIFIED RESULT: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'not_mentioned'}
+
+--- Sample 28 [ID: 755] | Gewürztraminer | Points: 87 | Price: $18.0 ---
+RAW TEXT: Shows the perfect balance and varietal richness that Anderson Valley Gewurztraminers are known for. With crisp acidity, it has exotic flavors of Asian pears, candied pears, tangerines, gingersnap cookies and dusty spices, with a dry finish. Would score much higher if it were more concentrated.
+LLM EXTRACTION: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'not_mentioned'}
+VERIFIED RESULT: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'not_mentioned'}
+
+--- Sample 29 [ID: 794] | Grenache Blanc | Points: 90 | Price: $22.0 ---
+RAW TEXT: The nose of this wine combines this grape's best attributes: bright, crisp citrus redolent in grapefruit and Key lime, but with a tropical touch of guava and pineapple. The palate is broad and ripe but restrained enough, with plush mango and guava laid against a chalky backbone.
+LLM EXTRACTION: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'not_mentioned'}
+VERIFIED RESULT: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'not_mentioned'}
+
+--- Sample 30 [ID: 813] | Red Blend | Points: 90 | Price: $22.0 ---
+RAW TEXT: Built for early consumption, this blend of 59% Grenache, 22% Shiraz and 19% Mataro is lush and warm, offering chocolaty notes alongside hints of brown sugar, grilled meat and blueberries. Drink now-2022.
+LLM EXTRACTION: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'not_mentioned'}
+VERIFIED RESULT: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'not_mentioned'}
+
+--- Sample 31 [ID: 823] | Malbec | Points: 86 | Price: $28.0 ---
+RAW TEXT: Grape soda, prune, leather, graphite, dust and black tobacco blend into an intriguing nose on this estate Malbec from Paso's Eastside. It's a little rustic around the edges once sipped, but pleasantly so. The mouthfeel is soft, the flavors are peppery and the tannins and acidity are built to last.
+LLM EXTRACTION: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'not_mentioned'}
+VERIFIED RESULT: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'not_mentioned'}
+
+--- Sample 32 [ID: 845] | Grillo | Points: 90 | Price: $17.0 ---
+RAW TEXT: Fragrant and fresh, this Grillo opens with alluring scents of acacia flower, beeswax and white stone fruit. The succulent palate offers creamy white peach, juicy nectarine, almond and mineral framed in tangy acidity. A note of chopped herb closes the lingering finish.
+LLM EXTRACTION: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'not_mentioned'}
+VERIFIED RESULT: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'not_mentioned'}
+
+--- Sample 33 [ID: 853] | Riesling | Points: 90 | Price: $30.0 ---
+RAW TEXT: A dusting of crushed slate and saffron accents this zesty lime and honey kissed Kabinett. It's dancingly light on the palate, but concentrated with swirls of marmalade and orange-peel flavors that extend through a long finish. Drink now through 2025.
+LLM EXTRACTION: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'not_mentioned'}
+VERIFIED RESULT: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'not_mentioned'}
+
+--- Sample 34 [ID: 857] | Syrah | Points: 90 | Price: $28.0 ---
+RAW TEXT: Tar and beef char kick off the nose on this dark and heavy wine, which offers asphalt, smoked meats and crushed elderberry. Caramelized beef, balsamic-blackberry reduction, tobacco and touches of smoke show on the palate.
+LLM EXTRACTION: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'not_mentioned'}
+VERIFIED RESULT: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'not_mentioned'}
+
+--- Sample 35 [ID: 861] | Nerello Mascalese | Points: 90 | Price: $30.0 ---
+RAW TEXT: Pressed wild flower, hay, fennel and ripe berry scents mingle together in the glass. The refreshing palate combines crushed strawberry, juicy red cherry, saline and a hint of baking spice alongside bright acidity.
+LLM EXTRACTION: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'not_mentioned'}
+VERIFIED RESULT: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'not_mentioned'}
+
+--- Sample 36 [ID: 863] | Pinot Noir | Points: 90 | Price: $45.0 ---
+RAW TEXT: Lighter bramble and red-currant fruits pop on the nose of this wine from the appellation's eastern end, as do baking-spice notes, crushed vanilla and hibiscus. It's airy on the palate, with tense cranberry and pomegranate, crushed oregano and dill, pencil lead minerality and a slowly simmering acidity.
+LLM EXTRACTION: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'not_mentioned'}
+VERIFIED RESULT: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'not_mentioned'}
+
+--- Sample 37 [ID: 865] | White Blend | Points: 90 | Price: $21.0 ---
+RAW TEXT: This offers heady aromas of honeysuckle, white stone fruit, dill, hay and a vegetal note that recalls tomato leaf. The tangy palate offers juicy grapefruit, white peach and honeydew melon while mouthwatering salinity provides depth.
+LLM EXTRACTION: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'not_mentioned'}
+VERIFIED RESULT: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'not_mentioned'}
+
+--- Sample 38 [ID: 869] | Grenache | Points: 90 | Price: $42.0 ---
+RAW TEXT: The most reserved of this winery's Grenache studies, this bottling shows baked red cherry, red currant, cola and slate on the nose. An iron-based minerality shows on the earthy palate, which also offers chipped slate, cranberry and tart cherry elements. It's a tad light but still intriguingly textured.
+LLM EXTRACTION: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'not_mentioned'}
+VERIFIED RESULT: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'not_mentioned'}
+
+--- Sample 39 [ID: 884] | Sparkling Blend | Points: 90 | Price: $28.0 ---
+RAW TEXT: Pretty dark in color and full bodied for a sparkling wine, even one that's majority Pinot Noir. But it's delicious and dry, which surely are prime requisites for any bubbly. Shows ripe, flashy raspberry, strawberry, orange, vanilla, honey, yeast and toast flavors, and the mouthfeel is silky and refined.
+LLM EXTRACTION: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'not_mentioned'}
+VERIFIED RESULT: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'not_mentioned'}
+
+--- Sample 40 [ID: 909] | Nebbiolo | Points: 87 | Price: $35.0 ---
+RAW TEXT: This opens with aromas of toast, oak, menthol, resin, coffee bean and medicinal notes. The aromas carry over to the firm palate, along with thyme, clove, licorice and bracing tannins.
+LLM EXTRACTION: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'not_mentioned'}
+VERIFIED RESULT: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'not_mentioned'}
+
+--- Sample 41 [ID: 918] | Nebbiolo | Points: 87 | Price: $50.0 ---
+RAW TEXT: This opens with aromas of toasted oak, roasted coffee bean and a whiff of sawdust. The bracing palate offers dried cherry, espresso and mocha alongside astringent tannins. Give the tannins another year or two to unwind then drink to capture the remaining fruit.
+LLM EXTRACTION: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'not_mentioned'}
+VERIFIED RESULT: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'not_mentioned'}
+
+--- Sample 42 [ID: 943] | Tempranillo Blend | Points: 87 | Price: $18.0 ---
+RAW TEXT: Slightly gritty aromas are just barely ripe enough. This feels tight, acidic and like tomato juice. Flavors of salty berry fruits, tomato, oak and vanilla are modest but complete. Given how cool 2013 was in Rioja, this is quite good.
+LLM EXTRACTION: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'not_mentioned'}
+VERIFIED RESULT: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'not_mentioned'}
+
+--- Sample 43 [ID: 1000] | Cabernet Sauvignon | Points: 88 | Price: $24.0 ---
+RAW TEXT: Arcane's Cab is stylistically apart from either California or Washington. It defines its own space. There's plenty of new oak, but the fruit, acid and tannins stand up to it. This is sharp and tangy; cranberry and raspberry, strawberry and citric acids all playing their part. Still young, give it some time in a decanter or in your cellar to come together and show its best.
+LLM EXTRACTION: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'not_mentioned'}
+VERIFIED RESULT: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'not_mentioned'}
+
+--- Sample 44 [ID: 1015] | Red Blend | Points: 88 | Price: $48.0 ---
+RAW TEXT: A nice tarry funk along with dried mint and menthol cigarette scents characterize the nose of this blend of 63% Cabernet Sauvignon, 33% Syrah and 4% Petite Verdot. The creosote sense carries to the palate, meeting with black cherry, dried bouquet garni and quite grippy tannins.
+LLM EXTRACTION: {'aromas': [{'aroma': 'tarry funk', 'evidence_quote': 'A nice tarry funk along with dried mint and menthol cigarette scents characterize the nose of this blend of 63% Cabernet Sauvignon, 33% Syrah and 4% Petite Verdot.'}, {'aroma': 'dried mint', 'evidence_quote': 'A nice tarry funk along with dried mint and menthol cigarette scents characterize the nose of this blend of 63% Cabernet Sauvignon, 33% Syrah and 4% Petite Verdot.'}, {'aroma': 'menthol cigarette', 'evidence_quote': 'A nice tarry funk along with dried mint and menthol cigarette scents characterize the nose of this blend of 63% Cabernet Sauvignon, 33% Syrah and 4% Petite Verdot.'}], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'present'}
+VERIFIED RESULT: {'aromas': ['tarry funk', 'dried mint', 'menthol cigarette'], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'present'}
+
+--- Sample 45 [ID: 1023] | White Blend | Points: 88 | Price: $25.0 ---
+RAW TEXT: This offers aromas of honeydew melon and vanilla. On the palate, gentle flavors of nutmeg, cinnamon and eucalyptus predominate over a bright burst of citrus. Tannins are a tad bold for a relatively delicate white wine, but they are tempered by baking spice flavors that wash across the tongue and notes of tangerine on the back palate.
+LLM EXTRACTION: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'not_mentioned'}
+VERIFIED RESULT: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'not_mentioned'}
+
+--- Sample 46 [ID: 1066] | Zinfandel | Points: 94 | Price: $38.0 ---
+RAW TEXT: Composed, complex and complete, this mellow wine is very comfortable in its skin. Touches of oak, tobacco, dried plum and cardamom fill the aroma, and ripe but not overripe black cherry, tamarind and cola flavors flood the palate, supported by fine-grained tannins and medium-full body.
+LLM EXTRACTION: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'not_mentioned'}
+VERIFIED RESULT: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'not_mentioned'}
+
+--- Sample 47 [ID: 1077] | Nebbiolo | Points: 94 | Price: $180.0 ---
+RAW TEXT: This savory, firmly structured, full-bodied red opens with subtle dark berry, rose petal, pipe tobacco and crushed herb aromas. It delivers layers of juicy Marasca cherry, black raspberry, cinnamon and clove flavors, buttressed by youthfully assertive but refined tannins and nicely balanced, with fresh acidity. Drink 2023-2033.
+LLM EXTRACTION: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'not_mentioned'}
+VERIFIED RESULT: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'not_mentioned'}
+
+--- Sample 48 [ID: 1096] | Red Blend | Points: 90 | Price: $25.0 ---
+RAW TEXT: Earthy red-fruit aromas come with hints of olive, herbs and spice. The mouthfeel on this blend of Cabernet Sauvignon, Cab Franc and Carmenere is racy and layered. Flavors of herbal berry and spice finish long. Drink through 2018.
+LLM EXTRACTION: {'aromas': [{'aroma': 'earthy red-fruit', 'evidence_quote': 'Earthly red-fruit aromas come with hints of olive, herbs and spice.'}, {'aroma': 'olive', 'evidence_quote': 'Earthly red-fruit aromas come with hints of olive, herbs and spice.'}, {'aroma': 'herbs', 'evidence_quote': 'Earthly red-fruit aromas come with hints of olive, herbs and spice.'}, {'aroma': 'spice', 'evidence_quote': 'Earthly red-fruit aromas come with hints of olive, herbs and spice.'}], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'not_mentioned'}
+VERIFIED RESULT: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'not_mentioned'}
+
+--- Sample 49 [ID: 1105] | Nebbiolo | Points: 90 | Price: $22.0 ---
+RAW TEXT: Intense aromas of blue flower, red berry and licorice lead the nose on this full-bodied wine. Menthol, licorice, cake spices and a blast of orange zest complement the juicy, red cherry and black raspberry flavors.
+LLM EXTRACTION: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'not_mentioned'}
+VERIFIED RESULT: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'not_mentioned'}
+
+--- Sample 50 [ID: 1108] | Rhône-style Red Blend | Points: 90 | Price: $38.0 ---
+RAW TEXT: Distinct crushed lava rock aromas meet with dust, cinnamon, cola and Dr Pepper on this blend of 28% Syrah, 22% Grenache, 17% Cinsault, 17% Mourvedre and 16% Carignane. Light red fruits of cranberry and slight strawberry show on the palate that dives into serious tannins quickly.
+LLM EXTRACTION: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'not_mentioned'}
+VERIFIED RESULT: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'not_mentioned'}
+

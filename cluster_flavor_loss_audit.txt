@@ -1,0 +1,340 @@
+================================================================================
+COMPREHENSIVE CLUSTER FLAVOR LOSS AUDIT ACROSS ALL 8 CLUSTERS
+================================================================================
+
+CLUSTER 0: Apple, Pear & Grippy Tannins & Oak
+  Total Wines: 11371
+  Avg Aromas Extracted by LLM: 3.11 per wine
+  Avg Aromas Verified (Kept):  3.06 per wine
+  Quote Rejection Rate:        1.7% (585 aromas rejected)
+  Wines where LLM found 0 aromas:           10 (0.09%)
+  Wines where Verification rejected all:    1 (0.01%)
+  Total Wines with ZERO verified aromas:    11 (0.10%)
+
+  --- SAMPLES IN CLUSTER 0 WITH 0 VERIFIED AROMAS ---
+    [ID 14893] Perla del Garda 2016 Bio  (Lugana)
+    Reason: LLM returned 0 aromas
+    Raw text: This opens with banana, exotic fruit and honeysuckle aromas while the fruity palate offers white peach, green apple and candied tangerine flavors. A hint of white almond marks the close.
+    Extracted: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'not_mentioned'}
+    Verified: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'not_mentioned'}
+
+    [ID 18778] Canard-Duchêne NV Authentic Brut  (Champagne)
+    Reason: LLM extracted 2 but verification rejected all
+    Raw text: This blend of Pinot Noir and Chardonnay is the producer's nonvintage wine. Crisp and fresh, it's delightfully tangy and bright with acidity, citrus and juicy apple flavors. It is made to be a great aperitif style with its fruity, light aftertaste.
+    Extracted: {'aromas': [{'aroma': 'citrus', 'evidence_quote': 'crisp and fresh, delightfully tangy and bright with acidity, citrus and juicy apple flavors.'}, {'aroma': 'juicy apple', 'evidence_quote': 'crisp and fresh, delightfully tangy and bright with acidity, citrus and juicy apple flavors.'}], 'acidity': 'high', 'tannins': 'not_mentioned', 'body': 'light', 'oak': 'not_mentioned'}
+    Verified: {'aromas': [], 'acidity': 'high', 'tannins': 'not_mentioned', 'body': 'light', 'oak': 'not_mentioned'}
+
+    [ID 22038] Ascension Cellars 2016 Enchantress White (Paso Robles)
+    Reason: LLM returned 0 aromas
+    Raw text: Candied apple, cantaloupe, plumeria and bubblegum touches show on the nose of this ripe blend of 39% Marsanne, 38% Roussanne and 23% Grenache Blanc. There are strong tropical notes on the palate, including guava, coconut oil and tuberose flavors.
+    Extracted: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'not_mentioned'}
+    Verified: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'not_mentioned'}
+
+    [ID 35471] Desire 2015 Auslese Sweet Gewürztraminer (Rheinhessen)
+    Reason: LLM returned 0 aromas
+    Raw text: Initially demure notes of pressed apple and pear are amplified on the palate of this deeply fruity Gewurztraminer. Medium sweet in style, it's unctuously citrusy, but marked by exotic hints of tea leaf and potpourri. A lingering, slightly sugary note marks the finish. Drink now through 2020.
+    Extracted: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'not_mentioned'}
+    Verified: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'not_mentioned'}
+
+    [ID 48647] Longoria 2006 Chardonnay (Sta. Rita Hills)
+    Reason: LLM returned 0 aromas
+    Raw text: You can almost smell the minerals and acids in this Chardonnay. The flavors verify the aroma, adding fruitier notes of limes, sweet apples and white peaches, complexed with the creamy, smoky nuances of new oak and sur lies aging.
+    Extracted: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'not_mentioned'}
+    Verified: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'not_mentioned'}
+
+--------------------------------------------------------------------------------
+
+CLUSTER 1: Raspberry, Cherry & Bright Acidity
+  Total Wines: 17317
+  Avg Aromas Extracted by LLM: 2.90 per wine
+  Avg Aromas Verified (Kept):  2.82 per wine
+  Quote Rejection Rate:        2.8% (1411 aromas rejected)
+  Wines where LLM found 0 aromas:           15 (0.09%)
+  Wines where Verification rejected all:    2 (0.01%)
+  Total Wines with ZERO verified aromas:    17 (0.10%)
+
+  --- SAMPLES IN CLUSTER 1 WITH 0 VERIFIED AROMAS ---
+    [ID 1187] Chamlija 2014 Papaskarasi (Thrace)
+    Reason: LLM returned 0 aromas
+    Raw text: From a winery that specializes in this rare variety, this single varietal Papaskarasi has a nose of cherry, strawberry and freesia. It is bright on entry, and then smooth tannins and a sense of coolness take over the palate among flavors of cherry, menthol, cranberry and juniper berry.
+    Extracted: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'not_mentioned'}
+    Verified: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'not_mentioned'}
+
+    [ID 2221] Hahn 2014 Pinot Noir (Monterey County)
+    Reason: LLM returned 0 aromas
+    Raw text: Warm aromas of red cherries, star anise and cinnamon greet the nose with inviting brown spice scents on this entry-level bottling. Cinnamon, cranberry and black plum show on the palate, along with pencil-lead minerality and a tart plum-skin finish.
+    Extracted: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'not_mentioned'}
+    Verified: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'not_mentioned'}
+
+    [ID 5650] Tua Rita 2013 Perlato del Bosco Sangiovese (Toscana)
+    Reason: LLM returned 0 aromas
+    Raw text: Made entirely with Sangiovese, this opens with aromas of mature dark-skinned berry, violet and a whiff of baking spice. On the bright silky palate, notes of pipe tobacco, chopped herb and a hint of game add depth to the red-berry core.
+    Extracted: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'not_mentioned'}
+    Verified: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'not_mentioned'}
+
+    [ID 6098] Arbéta 2011  Barolo
+    Reason: LLM returned 0 aromas
+    Raw text: This opens with aromas of charred earth, violet and wild berry. The straightforward palate offers black raspberry, tart cherry and a hint of anise alongside polished tannins. It's rather simple for a Barolo and nearly accessible. Drink 2016-2021.
+    Extracted: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'not_mentioned'}
+    Verified: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'not_mentioned'}
+
+    [ID 24779] Château Beaulieu 2010 Rosé (Coteaux d'Aix-en-Provence)
+    Reason: LLM returned 0 aromas
+    Raw text: A full, rounded wine, very much a rose for food. It is bone dry in character, although the berry fruitiness gives the wine an attractive open feel. With its firm texture, it could age a year.
+    Extracted: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'high', 'body': 'full', 'oak': 'not_mentioned'}
+    Verified: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'high', 'body': 'full', 'oak': 'not_mentioned'}
+
+--------------------------------------------------------------------------------
+
+CLUSTER 2: Blackberry, Black Cherry & Grippy Tannins & Oak
+  Total Wines: 19739
+  Avg Aromas Extracted by LLM: 3.12 per wine
+  Avg Aromas Verified (Kept):  3.04 per wine
+  Quote Rejection Rate:        2.5% (1554 aromas rejected)
+  Wines where LLM found 0 aromas:           12 (0.06%)
+  Wines where Verification rejected all:    1 (0.01%)
+  Total Wines with ZERO verified aromas:    13 (0.07%)
+
+  --- SAMPLES IN CLUSTER 2 WITH 0 VERIFIED AROMAS ---
+    [ID 18787] Epiphany 2012 Gypsy Red (Santa Barbara County)
+    Reason: LLM returned 0 aromas
+    Raw text: This blend of 27% Mourvedre, 23% Cinsault, 18% Counoise, 17% Grenache and 15% Syrah by the Fess Parker family shows cherry cola and concentrated plum on the nose. Blackberry and other purple fruits power the palate, with aromatic elderflower elements adding complexity.
+    Extracted: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'not_mentioned'}
+    Verified: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'not_mentioned'}
+
+    [ID 22144] Concha y Toro 2014 Gravas del Maipo Syrah (Buin)
+    Reason: LLM returned 0 aromas
+    Raw text: This ripe, dark Maipo Syrah opens with slightly generic aromas of blackberry and black cherry. Rich, resiny and creamy on the palate, this tastes oaky at first; next come roasted spicy blackberry flavors in front of a minty finish with wood-spice notes and barrel-related tannins. Drink through 2021.
+    Extracted: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'not_mentioned'}
+    Verified: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'not_mentioned'}
+
+    [ID 22628] Di Filippo 2008  Sagrantino di Montefalco
+    Reason: LLM returned 0 aromas
+    Raw text: Made from organically farmed grapes, this opens with an unusual fragrance of medicinal herbs and ripe black fruit. The palate offers flavors of dense blackberry, raspberry, vanilla and espresso, along with prune and raisin notes.
+    Extracted: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'not_mentioned'}
+    Verified: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'not_mentioned'}
+
+    [ID 23155] Livio Voghera 2012  Barbaresco
+    Reason: LLM returned 0 aromas
+    Raw text: Still young and nervous, this opens with aromas of resin, pressed rose petal, dark berry and a whiff of coffee. The tightly packed palate offers a ripe black cherry core backed up by notes of sage and anise. It's still tense, with youthfully assertive tannins that need to loosen up. Drink 2018-2025.
+    Extracted: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'not_mentioned'}
+    Verified: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'not_mentioned'}
+
+    [ID 23802] Gill's Pier 2012 Cabernet Franc-Merlot (Leelanau Peninsula)
+    Reason: LLM returned 0 aromas
+    Raw text: Nicely concentrated aromas of black currants meet tobacco, bell pepper and pencil lead on the nose. There's great verve and tenison on the medium-bodied palate, with tart blackberries against a backdrop of graphite and cocoa dust.
+    Extracted: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'not_mentioned'}
+    Verified: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'not_mentioned'}
+
+--------------------------------------------------------------------------------
+
+CLUSTER 3: Citrus, Peach & Grippy Tannins & Oak
+  Total Wines: 22486
+  Avg Aromas Extracted by LLM: 2.16 per wine
+  Avg Aromas Verified (Kept):  2.04 per wine
+  Quote Rejection Rate:        5.9% (2862 aromas rejected)
+  Wines where LLM found 0 aromas:           2453 (10.91%)
+  Wines where Verification rejected all:    461 (2.05%)
+  Total Wines with ZERO verified aromas:    2914 (12.96%)
+
+  --- SAMPLES IN CLUSTER 3 WITH 0 VERIFIED AROMAS ---
+    [ID 95] Henry Fessy 2015  Juliénas
+    Reason: LLM returned 0 aromas
+    Raw text: This is a dense wine, packed with both tannins and acidity. It brings out the ageworthiness of this appellation with its rich potential and dark mineral texture. Drink this concentrated cru wine from 2018.
+    Extracted: {'aromas': [], 'acidity': 'high', 'tannins': 'high', 'body': 'full', 'oak': 'absent'}
+    Verified: {'aromas': [], 'acidity': 'high', 'tannins': 'high', 'body': 'full', 'oak': 'absent'}
+
+    [ID 512] Boude Baudin NV B. Zéro Brut Dosage  (Champagne)
+    Reason: LLM returned 0 aromas
+    Raw text: Aged for an extra two years to soften its tense acidity, this Champagne is defiantly bone-dry yet not searing. Its ripe and rich fruitiness cushions the crisp acidity and taut, nervy citrus character. Drink now.
+    Extracted: {'aromas': [], 'acidity': 'high', 'tannins': 'not_mentioned', 'body': 'light', 'oak': 'not_mentioned'}
+    Verified: {'aromas': [], 'acidity': 'high', 'tannins': 'not_mentioned', 'body': 'light', 'oak': 'not_mentioned'}
+
+    [ID 552] Château Vignelaure 2015 Rosé (Coteaux d'Aix-en-Provence)
+    Reason: LLM returned 0 aromas
+    Raw text: Coming from a remote estate on the edge of the Luberon mountains in the north of Provence, this wine is impressively rich. It gains great concentration and structure from the Cabernet Sauvignon and Syrah in the blend. Full of ripe red fruits, it is dense at the end.
+    Extracted: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'high', 'body': 'full', 'oak': 'not_mentioned'}
+    Verified: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'high', 'body': 'full', 'oak': 'not_mentioned'}
+
+    [ID 602] Paoletti 2010 Cabernet Sauvignon (Oak Knoll District)
+    Reason: LLM returned 0 aromas
+    Raw text: There's plenty of ripe berry-cherry fruit, fine acids and big tannins on this Cab, but it just doesn't have the stuffing for the long haul. It is, however, a satisfying Cabernet, offering lots of elegance for drinking now and over the next few years.
+    Extracted: {'aromas': [], 'acidity': 'high', 'tannins': 'high', 'body': 'full', 'oak': 'not_mentioned'}
+    Verified: {'aromas': [], 'acidity': 'high', 'tannins': 'high', 'body': 'full', 'oak': 'not_mentioned'}
+
+    [ID 661] Monte Volpe 2013 Pinot Grigio (Mendocino)
+    Reason: LLM returned 0 aromas
+    Raw text: Livelier than usual in texture and popping with bright citrus aromas and flavors, this light-bodied and barrel-fermented wine is a great palate-cleanser and will pair beautifully with dishes like raw oysters and herbed goat cheese. It smells and tastes like lemon, lime, green apple and kiwi, and has great balance.
+    Extracted: {'aromas': [], 'acidity': 'high', 'tannins': 'not_mentioned', 'body': 'light', 'oak': 'present'}
+    Verified: {'aromas': [], 'acidity': 'high', 'tannins': 'not_mentioned', 'body': 'light', 'oak': 'present'}
+
+--------------------------------------------------------------------------------
+
+CLUSTER 4: Blackberry, Dark Plum & Grippy Tannins & Oak
+  Total Wines: 9202
+  Avg Aromas Extracted by LLM: 0.04 per wine
+  Avg Aromas Verified (Kept):  0.02 per wine
+  Quote Rejection Rate:        50.9% (201 aromas rejected)
+  Wines where LLM found 0 aromas:           9076 (98.63%)
+  Wines where Verification rejected all:    77 (0.84%)
+  Total Wines with ZERO verified aromas:    9153 (99.47%)
+
+  --- SAMPLES IN CLUSTER 4 WITH 0 VERIFIED AROMAS ---
+    [ID 521] Qupé 2013 Sawyer Lindquist Vineyard Grenache (Edna Valley)
+    Reason: LLM returned 0 aromas
+    Raw text: This is a delicate yet flavorful take on this grape, from a biodynamic, cool-climate vineyard. Light red plum and hibiscus aromas meet with sweet herbs and cinnamon spice on the nose. The lithe palate offers candied strawberry with thyme, anise and touches of garden herbs, with that red fruit flavor carrying deep into the finish. Would pair great with spicy food.
+    Extracted: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'not_mentioned'}
+    Verified: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'not_mentioned'}
+
+    [ID 525] Testarossa 2015 Rincon Vineyard Chardonnay (Arroyo Grande Valley)
+    Reason: LLM returned 0 aromas
+    Raw text: There's an expert balance between lightly melted butter, pithy Meyer lemon and toasted marcona almond on the nose of this bottling from the region's iconic vineyard. The palate is wound up tightly, offering good grip and lots of textural length while showing flavors of chamomile, saffron, sea salt and more Meyer lemon rinds.
+    Extracted: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'not_mentioned'}
+    Verified: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'not_mentioned'}
+
+    [ID 530] Lapostolle 2013 Cuvée Alexandre Apalta Vineyard Made With Organic Grapes Syrah (Colchagua Valley)
+    Reason: LLM returned 0 aromas
+    Raw text: Jammy berry aromas seem reduced at first, with notes of iodine and rubber. But with airing this packed Syrah comes around. A flush saturated tannic palate is home to toasty blackened berry, coffee and spice flavors. On the finish, burnt toast and espresso flavors don't slip. Drink through 2022.
+    Extracted: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'not_mentioned'}
+    Verified: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'not_mentioned'}
+
+    [ID 531] Le Cadeau 2011 Blanc de Noir Sparkling (Oregon)
+    Reason: LLM returned 0 aromas
+    Raw text: One of a crop of new Oregon sparklers, this was barrel fermented with native yeast and aged for 56 months prior to disgorging. Fine tiny bubbles and a fresh, yeasty aroma introduce the wine, which has excellent concentration. Green apple and green banana, a touch of cucumber and a nice toasty frame all combine gracefully. The odds are that this will continue to improve in bottle for another five years at least.
+    Extracted: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'not_mentioned'}
+    Verified: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'not_mentioned'}
+
+    [ID 541] Flying Goat Cellars 2012 Solomon Hills Vineyard Pinot Noir (Santa Maria Valley)
+    Reason: LLM returned 0 aromas
+    Raw text: From one of the more exciting and westernmost vineyards in the region, this bottling shows earthy, gamey aromas alongside ripe red and purple fruits, pairing plum and black cherry with minty, musky herbs. The palate shows dried olive, tart orange peels, red plums, baked figs and pine needles, proving deliciously savory and intense.
+    Extracted: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'not_mentioned'}
+    Verified: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'not_mentioned'}
+
+--------------------------------------------------------------------------------
+
+CLUSTER 5: Plum, Black Plum & Grippy Tannins & Oak
+  Total Wines: 7871
+  Avg Aromas Extracted by LLM: 3.18 per wine
+  Avg Aromas Verified (Kept):  3.12 per wine
+  Quote Rejection Rate:        2.0% (502 aromas rejected)
+  Wines where LLM found 0 aromas:           8 (0.10%)
+  Wines where Verification rejected all:    1 (0.01%)
+  Total Wines with ZERO verified aromas:    9 (0.11%)
+
+  --- SAMPLES IN CLUSTER 5 WITH 0 VERIFIED AROMAS ---
+    [ID 2852] Pessagno 2013 Pinot Noir (Santa Lucia Highlands)
+    Reason: LLM returned 0 aromas
+    Raw text: Fig, black plum, dried cherry and chai spice show on the nose of this bottling from River Road south of Salinas. Heavy flavors of dried black cherry and dried cranberry show on the sip, lifted by eucalyptus oil, juniper and black-tea elements.
+    Extracted: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'not_mentioned'}
+    Verified: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'not_mentioned'}
+
+    [ID 8237] Cà La Bionda 2009 Vigneti di Ravazzol  (Amarone della Valpolicella Classico)
+    Reason: LLM returned 0 aromas
+    Raw text: This delicious Amarone has both structure and finesse. It offers a fragrance of pressed iris petals along with dark, ripe fruit and spice. The silky smooth palate delivers black cherry layered with cocoa, nutmeg and black pepper along with a hint of dried fig.
+    Extracted: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'not_mentioned'}
+    Verified: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'not_mentioned'}
+
+    [ID 30136] Venturini Massimino 2005 Riserva  (Amarone della Valpolicella Classico)
+    Reason: LLM returned 0 aromas
+    Raw text: Underbrush, dried plum, resin, leather and a whiff of baking spice aromas slowly emerge in the glass. The big chewy palate shows juicy blackberry, ripe black cherry, tobacco and clove set against a backbone of firm velvety tannins. Despite its heft, it also boasts surprising finesse. Hold for even more complexity. Drink 2017-2025.
+    Extracted: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'not_mentioned'}
+    Verified: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'not_mentioned'}
+
+    [ID 36966] Fabbioli Cellars 2012 Tre Sorélle Red (Virginia)
+    Reason: LLM returned 0 aromas
+    Raw text: This is a lively and structured blend that integrates Tannat with Merlot and Petit Verdot. With 11 months in French oak, toasted coffee and tobacco notes ride over ripe cherry, plum and currant aromas. The tannins are sandy on the palate, giving ample structure to a dark fruit-driven wine. Freshly crushed black pepper lingers on the finish.
+    Extracted: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'not_mentioned'}
+    Verified: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'not_mentioned'}
+
+    [ID 38051] L'Avenir 2014 Classic Red (Stellenbosch)
+    Reason: LLM returned 0 aromas
+    Raw text: This Cabernet Sauvignon-based blend, with 25% Merlot and 5% Cabernet Franc, is complex and intriguing. It boasts a full profile of ripe fruit tones, expressed in layers of baked cherry, plum and rhubarb cake that are accented by notes of cured bacon, leather and pressed purple flowers. The palate is surprisingly smooth and silky, thanks to resolved, approachable tannins and a lingering sweet-smoke hit on the finish.
+    Extracted: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'not_mentioned'}
+    Verified: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'not_mentioned'}
+
+--------------------------------------------------------------------------------
+
+CLUSTER 6: Vanilla, Spice & Grippy Tannins & Oak
+  Total Wines: 25163
+  Avg Aromas Extracted by LLM: 2.87 per wine
+  Avg Aromas Verified (Kept):  2.67 per wine
+  Quote Rejection Rate:        6.7% (4858 aromas rejected)
+  Wines where LLM found 0 aromas:           223 (0.89%)
+  Wines where Verification rejected all:    334 (1.33%)
+  Total Wines with ZERO verified aromas:    557 (2.21%)
+
+  --- SAMPLES IN CLUSTER 6 WITH 0 VERIFIED AROMAS ---
+    [ID 516] Davis Family 2014 Soul Patch Estate Grown Pinot Noir (Russian River Valley)
+    Reason: LLM returned 0 aromas
+    Raw text: This is a relatively thick and dense wine, grippy in tannin and oak at first, youthful and desiring of time and air. Beyond its strength, its shows the beginnings of delicacy and grace, commingling raspberry with clove and tea.
+    Extracted: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'high', 'body': 'full', 'oak': 'present'}
+    Verified: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'high', 'body': 'full', 'oak': 'present'}
+
+    [ID 716] Carrick 2013 Unravelled Pinot Noir (Central Otago)
+    Reason: LLM returned 0 aromas
+    Raw text: Even Carrick's entry-level wine has turned out well in 2013, offering a sturdy, robust mouthful of dark fruit. Plum, espresso and dark chocolate mingle on the nose and palate, while the finish is long, faintly dusty and mouthwatering. Drink 2017-2025.
+    Extracted: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'medium', 'body': 'full', 'oak': 'present'}
+    Verified: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'medium', 'body': 'full', 'oak': 'present'}
+
+    [ID 1014] Brecon Estate 2012 Forty Two Red (Paso Robles)
+    Reason: LLM extracted 3 but verification rejected all
+    Raw text: This blend from a newer Westside Paso winery offers blackberry, charred pine and sour cherry aromas. The palate is driven by pine sap, charred game and sharp herbs such as oregano and rosemary, and would be a great way to spice up a steak dinner.
+    Extracted: {'aromas': [{'aroma': 'blackberry', 'evidence_quote': 'This blend offers blackberry, charred pine and sour cherry aromas.'}, {'aroma': 'charred pine', 'evidence_quote': 'This blend offers blackberry, charred pine and sour cherry aromas.'}, {'aroma': 'sour cherry', 'evidence_quote': 'This blend offers blackberry, charred pine and sour cherry aromas.'}], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'present'}
+    Verified: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'present'}
+
+    [ID 1133] Château Monfort Bellevue 2012  Médoc
+    Reason: LLM returned 0 aromas
+    Raw text: Too enthusiastic use of wood has left this wine bereft of fruit and unbalanced.
+    Extracted: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'present'}
+    Verified: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'not_mentioned', 'oak': 'present'}
+
+    [ID 1215] Bacalhôa Wines of Portugal 2014 Quinta dos Quatros Ventos Red (Douro)
+    Reason: LLM returned 0 aromas
+    Raw text: This estate whose name means four winds is in the Douro Superior, the easternmost part of the Douro region. It is intensely rich and solid a classic blend for the region with a dominance of Touriga Nacional and Touriga Franca, aged in wood and with plenty more aging ability. This black-fruit-flavored wine will be best from 2020.
+    Extracted: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'high', 'body': 'full', 'oak': 'present'}
+    Verified: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'high', 'body': 'full', 'oak': 'present'}
+
+--------------------------------------------------------------------------------
+
+CLUSTER 7: Citrus, Peach & Toasted Oak
+  Total Wines: 16660
+  Avg Aromas Extracted by LLM: 2.17 per wine
+  Avg Aromas Verified (Kept):  1.97 per wine
+  Quote Rejection Rate:        9.5% (3436 aromas rejected)
+  Wines where LLM found 0 aromas:           1468 (8.81%)
+  Wines where Verification rejected all:    699 (4.20%)
+  Total Wines with ZERO verified aromas:    2167 (13.01%)
+
+  --- SAMPLES IN CLUSTER 7 WITH 0 VERIFIED AROMAS ---
+    [ID 340] Antoine Moltès & Fils 2015 Tradition Pinot Gris (Alsace)
+    Reason: LLM returned 0 aromas
+    Raw text: The nose is muted, despite the slight spritz of the wine, while the palate is equally toned down. It's a rounded if not very expressive white wine.
+    Extracted: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'medium', 'oak': 'not_mentioned'}
+    Verified: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'medium', 'oak': 'not_mentioned'}
+
+    [ID 576] Château de Pressac 2014 Les Terrasses de Pressac  (Saint-Émilion)
+    Reason: LLM returned 0 aromas
+    Raw text: From a Grand Cru estate, this second wine shows the same rich fruit and generous structure as the winery's first wine. It's just softer with an approachable character and generous black fruits that will enable it to mature relatively quickly. Drink from 2020.
+    Extracted: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'medium', 'oak': 'not_mentioned'}
+    Verified: {'aromas': [], 'acidity': 'not_mentioned', 'tannins': 'not_mentioned', 'body': 'medium', 'oak': 'not_mentioned'}
+
+    [ID 588] Trinity River 2015 Chardonnay
+    Reason: LLM returned 0 aromas
+    Raw text: It's always a treat to discover a good, well-made but not overpowering wine. This one has nothing in excess, just moderate and crisp fruit flavors with light spicy accents. An appetizing texture backed by good acidity leads to a clean, dry finish. This unoaked wine from northern California should be a crowd pleaser.
+    Extracted: {'aromas': [], 'acidity': 'medium', 'tannins': 'not_mentioned', 'body': 'medium', 'oak': 'absent'}
+    Verified: {'aromas': [], 'acidity': 'medium', 'tannins': 'not_mentioned', 'body': 'medium', 'oak': 'absent'}
+
+    [ID 688] Mosquito Fleet 2011 Reserve 34 Cabernet Sauvignon (Red Mountain)
+    Reason: LLM returned 0 aromas
+    Raw text: This appealing wine displays aromas of cherry, plum, cocoa, pencil lead and Mounds Bar. It's reserved in style with tart cranberry and cherry flavors, showing a good sense of acid balance along with grainy tannins.
+    Extracted: {'aromas': [], 'acidity': 'medium', 'tannins': 'medium', 'body': 'medium', 'oak': 'present'}
+    Verified: {'aromas': [], 'acidity': 'medium', 'tannins': 'medium', 'body': 'medium', 'oak': 'present'}
+
+    [ID 723] Messias 2015 Santola White (Vinho Verde)
+    Reason: LLM returned 0 aromas
+    Raw text: In a medium sweet style, the wine has a light prickle and fine citrus acidity to balance the soft freshness. It is a refreshing wine, totally drinkable immediately.
+    Extracted: {'aromas': [], 'acidity': 'medium', 'tannins': 'not_mentioned', 'body': 'light', 'oak': 'not_mentioned'}
+    Verified: {'aromas': [], 'acidity': 'medium', 'tannins': 'not_mentioned', 'body': 'light', 'oak': 'not_mentioned'}
+
+--------------------------------------------------------------------------------
+
