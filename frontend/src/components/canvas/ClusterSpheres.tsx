@@ -3,33 +3,9 @@ import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
 import type { ClusterMeta } from '../../types/wine';
 import { computeClusterCenters, type ClusterCenter } from '../../math/conicalLayout';
+import { SOMMELIER_CLUSTER_COLORS, getClusterAromaColor } from '../../utils/aromaColors';
 
-/**
- * Sommelier Theme Color Palette indexed by cluster ID.
- * Rich wine hues reflecting distinct varietal and terroir profiles.
- */
-export const SOMMELIER_CLUSTER_COLORS: string[] = [
-  '#722F37', // 0: Deep Bordeaux / Cabernet Ruby
-  '#8B1E3F', // 1: Pinot Noir Garnet / Burgundy
-  '#E5C158', // 2: Chardonnay Gold
-  '#C5D86D', // 3: Crisp Sauvignon / Lime Straw
-  '#F4E0A5', // 4: Champagne Pale Straw
-  '#581845', // 5: Syrah Dark Plum / Blackberry
-  '#9C413D', // 6: Oaked Rioja Brick Red
-  '#E88E9B', // 7: Provencal Rosé Salmon
-  '#6B2D5C', // 8: Vintage Blend Violet
-  '#B8860B', // 9: Oaked Chardonnay / Tawny Amber
-  '#4A0E17', // 10: Argentine Malbec
-  '#A0522D', // 11: Earthy Nebbiolo
-  '#DDA0DD', // 12: Viognier Lilac
-  '#800000', // 13: Zinfandel Maroon
-  '#CD853F', // 14: Aged Tawny Port
-  '#BC8F8F', // 15: Blush Pinot Grigio
-  '#B22222', // 16: Sangiovese Scarlet
-  '#DAA520', // 17: Golden Semillon
-  '#483D8B', // 18: Barossa Shiraz
-  '#8B4513', // 19: French Oak Cask
-];
+export { SOMMELIER_CLUSTER_COLORS };
 
 /**
  * High-performance Fresnel Edge-Glow Vertex Shader.
@@ -253,7 +229,8 @@ export const ClusterSpheres: React.FC<ClusterSpheresProps> = ({
   return (
     <group name="ClusterBoundaryFresnelSpheres">
       {clusterCenters.map((center) => {
-        const colorHex = SOMMELIER_CLUSTER_COLORS[center.id % SOMMELIER_CLUSTER_COLORS.length];
+        const meta = clustersMeta.find((c) => c.id === center.id) || clustersMeta[center.id];
+        const colorHex = meta ? getClusterAromaColor(meta) : SOMMELIER_CLUSTER_COLORS[center.id % SOMMELIER_CLUSTER_COLORS.length];
         const isSelected = selectedCluster === center.id;
 
         // Attachment t-parameter along vertical height (130 to -80 = 210 units)

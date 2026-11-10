@@ -28,24 +28,10 @@ import {
   attachTwoPhaseRaycaster,
 } from '../../math/bvhRaycast';
 
-/**
- * Curated Sommelier Color Palette:
- * 10 distinct, authentic wine tones mapped to the 10 macro clusters:
- * Reds (ruby, garnet, bordeaux, plum, syrah), Whites (straw, golden chardonnay, mineral),
- * Rosé (salmon blush), and Oaked Amber Gold.
- */
-export const SOMMELIER_PALETTE: readonly string[] = [
-  '#8B0000', // Cluster 0: Dark Red / Structured Red Cherry (Pinot Noir)
-  '#B22222', // Cluster 1: Firebrick / Ruby Pinot Noir
-  '#F4E8C1', // Cluster 2: Pale Champagne / Crisp Citrus White
-  '#E5C158', // Cluster 3: Golden Chardonnay / Ripe Apple White
-  '#D2B55B', // Cluster 4: Warm Gold / Mineral White
-  '#4A0E17', // Cluster 5: Deep Bordeaux / Blackberry Cabernet
-  '#6B2D5C', // Cluster 6: Oaked Plum / Cedar Spice Red
-  '#F48B94', // Cluster 7: Salmon Rosé / Crisp Blush
-  '#581845', // Cluster 8: Dark Syrah / Black Pepper Red
-  '#C68B59', // Cluster 9: Tawny Amber / Oaked Vanilla Chardonnay
-] as const;
+import { SOMMELIER_PALETTE, getClusterAromaColor } from '../../utils/aromaColors';
+import type { ClusterMeta } from '../../types/wine';
+
+export { SOMMELIER_PALETTE };
 
 export interface WineDatasetInput {
   readonly recordCount?: number;
@@ -63,6 +49,8 @@ export interface WineDatasetInput {
 export interface InstancedWinesProps {
   /** Unpacked binary dataset containing typed arrays */
   readonly dataset: WineDatasetInput;
+  /** Optional cluster metadata for aroma-based color resolution */
+  readonly clustersMeta?: readonly ClusterMeta[];
   /** Companion regions metadata for country mapping */
   readonly regionsMeta?: readonly RegionMeta[];
   /** Active UI filter state */
@@ -101,13 +89,6 @@ export interface InstancedWinesProps {
   readonly cloudDepthWrite?: boolean;
 }
 
-/**
- * Pre-converts hex strings to normalized linear RGB floats [0..1]
- */
-const SOMMELIER_PALETTE_RGB = SOMMELIER_PALETTE.map((hex) => {
-  const col = new THREE.Color(hex);
-  return [col.r, col.g, col.b] as const;
-});
 
 /**
  * Maps wine rating score (80..100) to sommelier quality color:
@@ -149,6 +130,7 @@ function getPriceColor(price: number, tempColor: THREE.Color): void {
 
 export const InstancedWines: React.FC<InstancedWinesProps> = ({
   dataset,
+  clustersMeta,
   regionsMeta,
   filterState = {},
   hoveredIndex = null,
@@ -238,14 +220,27 @@ export const InstancedWines: React.FC<InstancedWinesProps> = ({
     const count = recordCount;
     const colors = new Float32Array(count * 3);
     const tempColor = new THREE.Color();
-    const paletteLen = SOMMELIER_PALETTE_RGB.length;
+
+    // Fast O(1) cached RGB lookup per cluster ID reflecting stored key aromas
+    const clusterRgbMap = new Map<number, readonly [number, number, number]>();
+    const getClusterRgb = (cId: number): readonly [number, number, number] => {
+      let cached = clusterRgbMap.get(cId);
+      if (!cached) {
+        const meta = clustersMeta?.find((c) => c.id === cId) || clustersMeta?.[cId];
+        const hex = meta ? getClusterAromaColor(meta) : SOMMELIER_PALETTE[Math.abs(cId) % SOMMELIER_PALETTE.length];
+        tempColor.set(hex);
+        cached = [tempColor.r, tempColor.g, tempColor.b] as const;
+        clusterRgbMap.set(cId, cached);
+      }
+      return cached;
+    };
 
     for (let i = 0; i < count; i++) {
       const i3 = i * 3;
 
       if (colorMode === 'cluster') {
-        const c = clusterIds[i] % paletteLen;
-        const rgb = SOMMELIER_PALETTE_RGB[c];
+        const c = clusterIds[i];
+        const rgb = getClusterRgb(c);
         colors[i3 + 0] = rgb[0];
         colors[i3 + 1] = rgb[1];
         colors[i3 + 2] = rgb[2];
@@ -264,7 +259,7 @@ export const InstancedWines: React.FC<InstancedWinesProps> = ({
     }
 
     return colors;
-  }, [recordCount, clusterIds, dataset.scores, dataset.prices, colorMode]);
+  }, [recordCount, clusterIds, dataset.scores, dataset.prices, colorMode, clustersMeta]);
 
   // 3. Convert integer ID arrays into Float32Array attributes for driver-safe WebGL consumption
   const { clusterFloats, regionFloats, countryFloats, idFloats } = useMemo(() => {

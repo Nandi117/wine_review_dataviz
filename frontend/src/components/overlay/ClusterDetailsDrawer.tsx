@@ -20,7 +20,7 @@ import {
   DollarSign,
 } from 'lucide-react';
 import type { ClusterMeta, WineDataset } from '../../types/wine';
-import { SOMMELIER_PALETTE } from '../canvas/InstancedWines';
+import { getClusterAromaColor } from '../../utils/aromaColors';
 import { computeClusterBreakdown } from '../../utils/clusterAnalytics';
 import { ClusterPalateMatrix } from './cluster/ClusterPalateMatrix';
 import { ClusterRadarChart } from './cluster/ClusterRadarChart';
@@ -71,7 +71,7 @@ export const ClusterDetailsDrawer: React.FC<ClusterDetailsDrawerProps> = ({
   // If not open or no cluster selected, render nothing
   if (!isOpen || !cluster) return null;
 
-  const clusterColor = SOMMELIER_PALETTE[cluster.id % SOMMELIER_PALETTE.length] || '#e5c158';
+  const clusterColor = getClusterAromaColor(cluster);
 
   const totalReviews = dataset?.meta?.record_count || dataset?.header?.recordCount || 129971;
   const wineCount = cluster.count || breakdown?.totalWines || 0;

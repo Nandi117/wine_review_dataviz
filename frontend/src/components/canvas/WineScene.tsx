@@ -747,6 +747,7 @@ export const WineScene: React.FC<WineSceneProps> = ({
                 neighbors: dataset.neighbors,
               }}
               regionsMeta={dataset.meta?.regions}
+              clustersMeta={clustersMeta}
               filterState={{
                 scoreRange: filterState.scoreRange,
                 priceRange: filterState.priceRange,

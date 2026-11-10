@@ -415,6 +415,16 @@ def build_companion_metadata(
             elif isinstance(item, str):
                 aromas_clean.append(item)
 
+        color_val = getattr(p, "color", "") if not isinstance(p, dict) else p.get("color", "")
+        if not color_val:
+            from data_pipeline.clustering import compute_cluster_aroma_color
+            color_val = compute_cluster_aroma_color(
+                aromas=aromas_clean,
+                dominant_variety=str(dom_var),
+                dominant_type=str(dom_type),
+                cluster_id=int(c_id),
+            )
+
         clusters_json.append({
             "id": int(c_id),
             "name": str(title),
@@ -422,6 +432,7 @@ def build_companion_metadata(
             "grape_variety_dominant": str(dom_var),
             "dominant_type": str(dom_type),
             "aromas_top": aromas_clean,
+            "color": str(color_val),
             "avg_points": round(float(avg_pts), 2),
             "median_points": round(float(med_pts), 1),
             "avg_price": round(float(avg_prc), 2),

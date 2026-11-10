@@ -121,6 +121,8 @@ export interface ClusterMeta {
   name: string;
   /** Display title for UI presentation */
   title?: string;
+  /** Sommelier color hex string reflecting key aromas and sensory profile */
+  color?: string;
   /** Dominant grape variety in this cluster */
   grape_variety_dominant?: string;
   /** Wine classification type (e.g. "Reds", "Whites", "Sparkling") */

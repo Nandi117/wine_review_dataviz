@@ -27,7 +27,7 @@ import {
   Activity,
 } from 'lucide-react';
 import type { WineDetail, ClusterMeta, RegionMeta } from '../../types/wine';
-import { SOMMELIER_PALETTE } from '../canvas/InstancedWines';
+import { getClusterAromaColor, getAromaDescriptorColor } from '../../utils/aromaColors';
 import { cn } from '../../lib/utils';
 
 export interface SensoryTwinComparison {
@@ -99,8 +99,7 @@ export const WineDetailsDrawer: React.FC<WineDetailsDrawerProps> = ({
 
   const twinComparisons = computeTwinComparisons(wine, sensoryTwins);
   const scoreTier = getScoreTierBadge(wine.points);
-  const clusterColor =
-    cluster !== null ? SOMMELIER_PALETTE[cluster.id % SOMMELIER_PALETTE.length] : '#e5c158';
+  const clusterColor = cluster ? getClusterAromaColor(cluster) : '#e5c158';
 
   return (
     <aside
@@ -292,14 +291,25 @@ export const WineDetailsDrawer: React.FC<WineDetailsDrawerProps> = ({
               Detected Aromas (UC Davis Lexicon)
             </h3>
             <div className="flex flex-wrap gap-1.5">
-              {wine.aroma_tags.map((tag) => (
-                <span
-                  key={tag}
-                  className="rounded-lg border border-[#e5c158]/20 bg-[#1e1329] px-2.5 py-1 text-[11px] font-medium text-[#fdf0d5] shadow-sm"
-                >
-                  {tag}
-                </span>
-              ))}
+              {wine.aroma_tags.map((tag) => {
+                const tagColor = getAromaDescriptorColor(tag);
+                return (
+                  <span
+                    key={tag}
+                    className="inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] font-medium text-[#fdf0d5] shadow-sm transition-colors"
+                    style={{
+                      backgroundColor: `${tagColor}22`,
+                      borderColor: `${tagColor}55`,
+                    }}
+                  >
+                    <span
+                      className="h-1.5 w-1.5 rounded-full"
+                      style={{ backgroundColor: tagColor }}
+                    />
+                    {tag}
+                  </span>
+                );
+              })}
             </div>
           </div>
         )}

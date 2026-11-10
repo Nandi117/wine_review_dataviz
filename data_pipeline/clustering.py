@@ -159,6 +159,112 @@ def synthesize_cluster_title(
 
 
 
+SOMMELIER_PALETTE: Tuple[str, ...] = (
+    "#722F37",  # Cluster 0: Plum Ruby
+    "#D9822B",  # Cluster 1: Toasted Amber
+    "#C68B59",  # Cluster 2: Golden Oak
+    "#B22222",  # Cluster 3: Vibrant Ruby
+    "#E5C158",  # Cluster 4: Orchard Gold
+    "#581845",  # Cluster 5: Spiced Cocoa Violet
+    "#9C413D",  # Cluster 6: Terracotta Brick
+    "#8FB339",  # Cluster 7: Lime-Straw Mineral
+    "#4A0E17",  # Cluster 8: Deep Cassis Ruby
+    "#8B1E3F",  # Cluster 9: Silky Crimson Rose
+    "#6B2D5C",  # 10: Vintage Blend Violet / Black Fig
+    "#70C1B3",  # 11: Coastal Saline / Oyster Shell Mineral
+    "#F48B94",  # 12: Provencal Rosé / Fresh Wild Strawberry
+    "#A0522D",  # 13: Earthy Nebbiolo / Dried Rose & Tobacco
+    "#DDA0DD",  # 14: Viognier Lilac / White Floral Blossom
+    "#800000",  # 15: Zinfandel Maroon / Bramble Jam
+    "#DAA520",  # 16: Golden Semillon / Honeyed Wax
+    "#483D8B",  # 17: Barossa Shiraz / Blueberry Pepper
+    "#BC8F8F",  # 18: Blush Pinot Grigio / Honeydew & White Peach
+    "#8B4513",  # 19: French Oak Cask / Dark Roasted Espresso
+)
+
+
+def compute_cluster_aroma_color(
+    aromas: Sequence[str],
+    dominant_variety: str = "",
+    dominant_type: str = "",
+    cluster_id: int = 0,
+) -> str:
+    """
+    Computes sensory color reflecting the key stored aromas, dominant variety, and wine profile.
+    Faithfully mirrors frontend/src/utils/aromaColors.ts.
+    """
+    clean_aromas = [str(a).lower().strip() for a in aromas if a]
+    variety = str(dominant_variety).lower().strip()
+    dom_type = str(dominant_type).lower().strip()
+
+    if not clean_aromas:
+        return SOMMELIER_PALETTE[abs(cluster_id) % len(SOMMELIER_PALETTE)]
+
+    red_keywords = [
+        "cabernet", "pinot noir", "merlot", "syrah", "shiraz", "sangiovese",
+        "nebbiolo", "tempranillo", "malbec", "zinfandel", "grenache", "red blend",
+        "bordeaux", "barbera", "gamay", "mourvedre", "carmenere", "tannat",
+    ]
+    white_keywords = [
+        "chardonnay", "sauvignon blanc", "riesling", "pinot grigio", "pinot gris",
+        "chenin blanc", "viognier", "gewurztraminer", "white blend", "gruner",
+        "albarino", "glera", "semillon", "cortese", "trebbiano", "garganega",
+    ]
+
+    is_red_var = any(r in variety for r in red_keywords)
+    is_white_var = any(w in variety for w in white_keywords)
+
+    top1 = clean_aromas[0] if len(clean_aromas) > 0 else ""
+    top2 = clean_aromas[1] if len(clean_aromas) > 1 else ""
+    top12 = f"{top1} {top2}"
+
+    citrus_mineral = sum(1 for a in clean_aromas if any(k in a for k in ["citrus", "lemon", "lime", "grapefruit", "mineral", "flint", "slate", "saline", "green apple"]))
+    orchard = sum(1 for a in clean_aromas if any(k in a for k in ["apple", "peach", "pear", "melon", "apricot", "stone fruit", "nectarine"]))
+    oak_vanilla = sum(1 for a in clean_aromas if any(k in a for k in ["vanilla", "toast", "brioche", "butter", "caramel", "oak", "cedar"]))
+    earth_leather = sum(1 for a in clean_aromas if any(k in a for k in ["earth", "leather", "tobacco", "forest floor", "mushroom", "soil", "graphite", "cigar"]))
+    spice = sum(1 for a in clean_aromas if any(k in a for k in ["spice", "pepper", "chocolate", "cocoa", "clove", "cinnamon", "anise"]))
+
+    # 1. Crisp Citrus & Mineral Whites
+    if (citrus_mineral >= 3 or any(k in top12 for k in ["citrus", "lemon", "lime", "mineral"])) and not is_red_var:
+        return "#8FB339"
+
+    # 2. Tree Fruit & Orchard Whites
+    if (orchard >= 3 or any(k in top12 for k in ["apple", "peach", "pear", "melon"])) and not is_red_var and oak_vanilla < 2:
+        return "#E5C158"
+
+    # 3. Toasted Brioche & Vanilla Oak Whites
+    if (oak_vanilla >= 2 or any(k in top12 for k in ["vanilla", "toast", "oak"])) and (is_white_var or "white" in dom_type or not is_red_var):
+        if "toast" in top12 or "brioche" in top12:
+            return "#D9822B"
+        return "#C68B59"
+
+    # 4. Deep Cassis & Midnight Blackberry
+    if any(k in top12 for k in ["blackberry", "cassis", "black currant", "black fruit", "black"]):
+        return "#4A0E17"
+
+    # 5. Dark Plum & Velvet Bordeaux
+    if "plum" in top12:
+        return "#722F37"
+
+    # 6. Fresh Red Berry / Raspberry / Strawberry
+    if any(k in top12 for k in ["raspberry", "strawberry", "cranberry"]):
+        return "#B22222"
+
+    # 7. Earth, Leather, Tobacco & Toasted Oak
+    if earth_leather >= 2 or any(any(k in a for k in ["earth", "leather", "tobacco"]) for a in clean_aromas[:6]):
+        return "#9C413D"
+
+    # 8. Dark Spiced Cocoa, Peppercorn & Cherry
+    if (spice >= 2 or any(k in top12 for k in ["spice", "chocolate", "pepper"])) and any(any(k in a for k in ["blackberry", "chocolate", "dark", "plum"]) for a in clean_aromas):
+        return "#581845"
+
+    # 9. Silky Red Cherry & Delicate Herbs/Spice
+    if "cherry" in top12 and any(any(k in a for k in ["herb", "spice", "berry"]) for a in clean_aromas):
+        return "#8B1E3F"
+
+    return SOMMELIER_PALETTE[abs(cluster_id) % len(SOMMELIER_PALETTE)]
+
+
 # ---------------------------------------------------------------------------
 # Configuration & Profile Dataclasses
 # ---------------------------------------------------------------------------
@@ -195,6 +301,7 @@ class ClusterProfile:
     median_price: float
     dominant_variety: str
     dominant_type: str
+    color: str = ""
     top_varieties: List[Dict[str, Any]] = field(default_factory=list)
     top_countries: List[Dict[str, Any]] = field(default_factory=list)
     top_aromas: List[Dict[str, Any]] = field(default_factory=list)
@@ -928,6 +1035,13 @@ def generate_cluster_profiles(
         dominant_type = "Sensory Cluster"
         aromas = cluster_aromas.get(int(c), [])
         title = title_map.get(int(c), f"Cluster {c}")
+        clean_aroma_terms = [a.get("term", "") if isinstance(a, dict) else str(a) for a in aromas]
+        color = compute_cluster_aroma_color(
+            clean_aroma_terms,
+            dominant_variety=dominant_variety,
+            dominant_type=dominant_type,
+            cluster_id=int(c),
+        )
 
         profiles.append(ClusterProfile(
             id=int(c),
@@ -940,6 +1054,7 @@ def generate_cluster_profiles(
             median_price=med_prc,
             dominant_variety=dominant_variety,
             dominant_type=dominant_type,
+            color=color,
             top_varieties=top_vars,
             top_countries=top_countries,
             top_aromas=aromas,
@@ -1008,6 +1123,13 @@ def generate_sensory_cluster_profiles(
         top_aromas = [{"term": a[0], "count": a[1]} for a in sorted_aromas]
 
         title = title_map.get(int(c), f"Cluster {c}")
+        clean_aroma_terms = [a["term"] for a in top_aromas]
+        color = compute_cluster_aroma_color(
+            clean_aroma_terms,
+            dominant_variety=dominant_variety,
+            dominant_type="Sensory Cluster",
+            cluster_id=int(c),
+        )
 
         profiles.append(ClusterProfile(
             id=int(c),
@@ -1020,6 +1142,7 @@ def generate_sensory_cluster_profiles(
             median_price=med_prc,
             dominant_variety=dominant_variety,
             dominant_type="Sensory Cluster",
+            color=color,
             top_varieties=top_vars,
             top_countries=top_countries,
             top_aromas=top_aromas,

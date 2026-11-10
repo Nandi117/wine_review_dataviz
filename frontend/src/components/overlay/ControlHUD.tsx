@@ -26,7 +26,7 @@ import {
   Cloud,
 } from 'lucide-react';
 import type { WineDataset, FilterState, LayoutMode } from '../../types/wine';
-import { SOMMELIER_PALETTE } from '../canvas/InstancedWines';
+import { getClusterAromaColor } from '../../utils/aromaColors';
 import { FilterSliders } from './FilterSliders';
 import { RegionSelector } from './RegionSelector';
 import { cn } from '../../lib/utils';
@@ -199,7 +199,7 @@ export const ControlHUD: React.FC<ControlHUDProps> = ({
             <div className="grid grid-cols-2 gap-1 text-[11px]">
               {clusters.map((c) => {
                 const isSelected = filterState.selectedClusterId === c.id;
-                const paletteColor = SOMMELIER_PALETTE[c.id % SOMMELIER_PALETTE.length];
+                const paletteColor = getClusterAromaColor(c);
 
                 return (
                   <button

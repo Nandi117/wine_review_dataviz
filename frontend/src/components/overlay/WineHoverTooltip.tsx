@@ -9,7 +9,7 @@
 import React from 'react';
 import { Award, Wine } from 'lucide-react';
 import type { WineDetail, ClusterMeta } from '../../types/wine';
-import { SOMMELIER_PALETTE } from '../canvas/InstancedWines';
+import { getClusterAromaColor } from '../../utils/aromaColors';
 import { cn } from '../../lib/utils';
 
 export interface WineHoverTooltipProps {
@@ -25,8 +25,7 @@ export const WineHoverTooltip: React.FC<WineHoverTooltipProps> = ({
 }) => {
   if (!wine) return null;
 
-  const clusterColor =
-    cluster !== null ? SOMMELIER_PALETTE[cluster.id % SOMMELIER_PALETTE.length] : '#e5c158';
+  const clusterColor = cluster ? getClusterAromaColor(cluster) : '#e5c158';
 
   return (
     <div
