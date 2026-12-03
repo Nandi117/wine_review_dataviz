@@ -85,7 +85,7 @@ export interface InstancedWinesProps {
   readonly glowThreshold?: number;
   /** Sensitivity multiplier for magnetic click & hover raycasting. Default: 1.5 */
   readonly clickSensitivity?: number;
-  /** Whether standard wines write to depth buffer (false = Volumetric Nebula, true = Crystal Glass). Default: false */
+  /** Whether standard wines write to depth buffer (false = Volumetric Nebula, true = Crystal Glass). Default: true */
   readonly cloudDepthWrite?: boolean;
 }
 
@@ -141,7 +141,7 @@ export const InstancedWines: React.FC<InstancedWinesProps> = ({
   cloudOpacity = 0.40,
   glowThreshold = 94.0,
   clickSensitivity = 1.5,
-  cloudDepthWrite = false,
+  cloudDepthWrite = true,
   detail = 0,
   nodeRadius = 0.35,
   isOrbitingRef,
@@ -229,6 +229,12 @@ export const InstancedWines: React.FC<InstancedWinesProps> = ({
         const meta = clustersMeta?.find((c) => c.id === cId) || clustersMeta?.[cId];
         const hex = meta ? getClusterAromaColor(meta) : SOMMELIER_PALETTE[Math.abs(cId) % SOMMELIER_PALETTE.length];
         tempColor.set(hex);
+        // Ensure dark sommelier colors (like cassis, dark plum, spiced cocoa) remain luminous in 3D WebGL PBR lighting
+        const hsl = { h: 0, s: 0, l: 0 };
+        tempColor.getHSL(hsl);
+        if (hsl.l < 0.32) {
+          tempColor.offsetHSL(0, 0.04, 0.07);
+        }
         cached = [tempColor.r, tempColor.g, tempColor.b] as const;
         clusterRgbMap.set(cId, cached);
       }
@@ -374,6 +380,7 @@ export const InstancedWines: React.FC<InstancedWinesProps> = ({
         varying float vScore;
         varying float vIsHovered;
         varying float vIsNeighbor;
+        varying float vIsSelectedCluster;
 
         ${shader.vertexShader}
       `;
@@ -395,6 +402,8 @@ export const InstancedWines: React.FC<InstancedWinesProps> = ({
         }
         vIsNeighbor = isNeighbor;
 
+        vIsSelectedCluster = (uFilterCluster > -0.5 && abs(aCluster - uFilterCluster) < 0.5) ? 1.0 : 0.0;
+
         // GPU Uniform Filtering Check
         bool isVisible = (aScore >= uScoreRange.x && aScore <= uScoreRange.y) &&
                          (aPrice >= uPriceRange.x && aPrice <= uPriceRange.y) &&
@@ -403,8 +412,10 @@ export const InstancedWines: React.FC<InstancedWinesProps> = ({
                          (uFilterRegion < -0.5 || abs(aRegion - uFilterRegion) < 0.5) &&
                          (uCustomFilterActive < 0.5 || aCustomFilter > 0.5);
 
-        // When a specific filter (like region) is active, boost scale to 2.2x so points pop visually
-        float baseScaleMultiplier = (uFilterActive > 0.5) ? 2.2 : 1.0;
+        // Only boost scale for sparse sub-filters (like single region or aroma drill-down),
+        // but keep macro-clusters at natural 1.0x scale so 10k-20k review points stay crisp, distinct, and legible!
+        bool isSparseSubFilter = (uFilterRegion > -0.5) || (uCustomFilterActive > 0.5);
+        float baseScaleMultiplier = isSparseSubFilter ? 2.0 : 1.0;
         float scaleFactor = isVisible ? (uBaseScale * baseScaleMultiplier) : 0.0;
 
         if (isVisible) {
@@ -447,6 +458,7 @@ export const InstancedWines: React.FC<InstancedWinesProps> = ({
         varying float vScore;
         varying float vIsHovered;
         varying float vIsNeighbor;
+        varying float vIsSelectedCluster;
         ${shader.fragmentShader}
       `;
 
@@ -455,8 +467,11 @@ export const InstancedWines: React.FC<InstancedWinesProps> = ({
         `
         #include <dithering_fragment>
 
-        // Selective HDR Emissive Glow on premier wines (default uGlowThreshold >= 94.0, baseline if (vScore >= 92.0))
-        if (vScore >= uGlowThreshold) {
+        // When a cluster is in focus / selected, boost opacity and clarity so all reviews inside are clearly visible
+        if (vIsSelectedCluster > 0.5) {
+          gl_FragColor.a = max(uCloudOpacity, 0.90);
+          gl_FragColor.rgb += gl_FragColor.rgb * 0.15; // Clean vibrancy boost so reviews pop inside the cluster
+        } else if (vScore >= uGlowThreshold) {
           float scoreGlow = clamp((vScore - (uGlowThreshold - 1.0)) / (100.0 - (uGlowThreshold - 1.0)), 0.0, 1.0);
           gl_FragColor.rgb += vec3(1.6, 1.3, 0.4) * (0.4 + 0.6 * scoreGlow);
           gl_FragColor.a = 1.0;

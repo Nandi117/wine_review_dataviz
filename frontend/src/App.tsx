@@ -21,11 +21,11 @@ export const App: React.FC = () => {
   const [transitionDuration, setTransitionDuration] = useState<number>(3.0);
   const [autoRotate, setAutoRotate] = useState(true);
 
-  // Visual & Selection Fine-Tuning State (Option B Nebula Cloud)
-  const [cloudOpacity, setCloudOpacity] = useState<number>(0.40);
+  // Visual & Selection Fine-Tuning State (Crystal Glass Depth View default)
+  const [cloudOpacity, setCloudOpacity] = useState<number>(0.65);
   const [glowThreshold, setGlowThreshold] = useState<number>(94.0);
   const [clickSensitivity, setClickSensitivity] = useState<number>(1.5);
-  const [cloudDepthWrite, setCloudDepthWrite] = useState<boolean>(false);
+  const [cloudDepthWrite, setCloudDepthWrite] = useState<boolean>(true);
 
   const handleToggleAutoRotate = useCallback((enabled?: boolean) => {
     setAutoRotate((prev) => (typeof enabled === 'boolean' ? enabled : !prev));

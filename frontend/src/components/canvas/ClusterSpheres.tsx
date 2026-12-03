@@ -68,25 +68,23 @@ export const FRESNEL_FRAGMENT_SHADER = /* glsl */ `
     // Subtle rhythmic pulse for active cluster
     float pulse = 1.0;
     if (uSelected > 0.5) {
-      pulse = 1.0 + 0.18 * sin(uTime * 3.5);
+      pulse = 1.0 + 0.12 * sin(uTime * 3.0);
     } else if (uHovered > 0.5) {
       pulse = 1.0 + 0.10 * sin(uTime * 4.0);
     }
 
-    // Alpha blending: nearly clear interior, luminous rim
-    float alpha = (uBaseAlpha + fresnel * uFresnelAlpha * pulse) * uAlphaMultiplier;
-    if (uSelected > 0.5) {
-      alpha = min(alpha * 1.5 + 0.12 * uAlphaMultiplier, 0.95);
-    } else if (uHovered > 0.5) {
-      alpha = min(alpha * 1.25 + 0.05 * uAlphaMultiplier, 0.85);
-    }
+    // Alpha blending:
+    // When selected / in focus, keep the interior facing the camera crystal clear
+    // so the individual review nodes inside are 100% visible with zero cloudy haze!
+    // Only illuminate the outer grazing rim to delineate cluster boundaries.
+    float baseAlpha = (uSelected > 0.5) ? 0.015 : uBaseAlpha;
+    float rimAlpha = (uSelected > 0.5) ? (uFresnelAlpha * 1.15) : uFresnelAlpha;
+    float alpha = (baseAlpha + fresnel * rimAlpha * pulse) * uAlphaMultiplier;
 
-    // Color boosting for glow
-    vec3 finalColor = uColor * (1.0 + fresnel * uGlowIntensity * pulse);
-    if (uSelected > 0.5) {
-      // Warm golden sheen blend when actively selected
-      finalColor = mix(finalColor, vec3(1.0, 0.92, 0.75), 0.35);
-    }
+    // Color boosting for glow:
+    // Maintain authentic sommelier aroma color without shifting or washing out to golden sheen
+    float glowBoost = (uSelected > 0.5) ? (uGlowIntensity * 1.25) : uGlowIntensity;
+    vec3 finalColor = uColor * (1.0 + fresnel * glowBoost * pulse);
 
     gl_FragColor = vec4(finalColor, clamp(alpha, 0.0, 1.0));
   }

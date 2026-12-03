@@ -62,7 +62,7 @@ export interface WineSceneProps {
   glowThreshold?: number;
   /** Sensitivity multiplier for magnetic click & hover raycasting. Default: 1.5 */
   clickSensitivity?: number;
-  /** Whether standard wines write to depth buffer (false = Volumetric Nebula, true = Crystal Glass). Default: false */
+  /** Whether standard wines write to depth buffer (false = Volumetric Nebula, true = Crystal Glass). Default: true */
   cloudDepthWrite?: boolean;
   /** Optional children for composition */
   children?: React.ReactNode;
@@ -481,10 +481,10 @@ export const WineScene: React.FC<WineSceneProps> = ({
   showStats = false,
   // Baseline vertical frustum coverage: initialCameraPosition = [0, 25, 320]
   initialCameraPosition = [0, 25, 320],
-  cloudOpacity = 0.40,
+  cloudOpacity = 0.65,
   glowThreshold = 94.0,
   clickSensitivity = 1.5,
-  cloudDepthWrite = false,
+  cloudDepthWrite = true,
   children,
 }) => {
   // Cluster count and metadata
